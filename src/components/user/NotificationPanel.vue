@@ -164,7 +164,7 @@ async function loadMore() {
 }
 
 function isCommentNotification(notification: Notification) {
-  return notification.type === 'comment-approval' || notification.type === 'comment-reply'
+  return notification.type === 'comment-approval' || notification.type === 'comment-reply' || notification.type === 'playlist-comment'
 }
 
 function getCommentMetadata(notification: Notification) {
