@@ -517,6 +517,7 @@
   "Search.search": "搜尋：{p0}",
   "Search.search_keywords": "搜尋關鍵詞",
   "Search.search_results": "搜尋結果",
+  "Search.id_matches": "ID 精確比對",
   "Search.search_result_pages": "搜尋分頁",
   "Settings.reading": "正在讀取…",
   "Settings.image_cache_cleared": "圖片快取已清理",

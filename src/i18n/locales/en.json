@@ -517,6 +517,7 @@
   "Search.search": "Search: {p0}",
   "Search.search_keywords": "Search keywords",
   "Search.search_results": "Search results",
+  "Search.id_matches": "Exact ID matches",
   "Search.search_result_pages": "Search result pages",
   "Settings.reading": "Reading…",
   "Settings.image_cache_cleared": "Image cache cleared",

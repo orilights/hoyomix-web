@@ -27,7 +27,8 @@ let scrollAfterNavigation: string | undefined
 usePageSeo({ title: computed(() => queryKeyword.value ? t('Search.search', { p0: queryKeyword.value }) : t('Header.search')), path: '/search', noindex: true })
 const { data, isFetching, isError, error, refetch } = useSearchPageQuery(queryKeyword, searchType, page)
 const isTyping = computed(() => keyword.value.trim() !== queryKeyword.value || composing.value)
-const results = computed(() => isTyping.value ? [] : data.value?.results ?? [])
+const exactResults = computed(() => page.value === 1 ? data.value?.exactResults ?? [] : [])
+const results = computed(() => isTyping.value ? [] : [...exactResults.value, ...data.value?.results ?? []])
 const pagination = computed(() => data.value?.pagination)
 
 watch(() => route.query, () => {
@@ -164,11 +165,15 @@ onBeforeUnmount(() => clearTimeout(inputTimer))
           {{ t('SearchModal.no_results_found') }}
         </div>
         <div v-else class="py-2">
+          <h2 v-if="exactResults.length" class="px-4 pt-2 text-sm font-medium text-gray-500 dark:text-gray-400">
+            {{ t('Search.id_matches') }}
+          </h2>
           <SearchResultRow
             v-for="(item, index) in results"
             :key="`${item.type}-${item.id}`"
             :item="item"
             :active="activeIndex === index"
+            :class="{ 'border-t border-gray-200 dark:border-gray-700': exactResults.length && index === exactResults.length }"
             @select="toResult"
             @mouseenter="activeIndex = index"
           />

@@ -25,7 +25,8 @@ const debouncedKeyword = refDebounced(keyword, 300)
 
 const { data: searchData, isFetching, isError, error, refetch } = useSearchQuery(debouncedKeyword, searchType)
 
-const results = computed<SearchResultItem[]>(() => searchData.value?.results ?? [])
+const exactResults = computed(() => searchData.value?.exactResults ?? [])
+const results = computed(() => [...exactResults.value, ...searchData.value?.results ?? []])
 const isTyping = computed(() => keyword.value.trim() !== debouncedKeyword.value.trim())
 const showLoading = computed(() => isTyping.value || isFetching.value)
 const hasSearched = computed(() => debouncedKeyword.value.trim() !== '')
@@ -187,11 +188,15 @@ onUnmounted(() => {
                 </div>
 
                 <div v-else-if="results.length > 0" class="py-2">
+                  <h2 v-if="exactResults.length" class="px-4 pt-2 text-sm font-medium text-gray-500 dark:text-gray-400">
+                    {{ t('Search.id_matches') }}
+                  </h2>
                   <SearchResultRow
                     v-for="(item, index) in results"
                     :key="`${item.type}-${item.id}`"
                     :item="item"
                     :active="activeIndex === index"
+                    :class="{ 'border-t border-gray-200 dark:border-gray-700': exactResults.length && index === exactResults.length }"
                     @select="toResult"
                     @mouseenter="activeIndex = index"
                   />

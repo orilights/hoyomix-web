@@ -517,6 +517,7 @@
   "Search.search": "搜索：{p0}",
   "Search.search_keywords": "搜索关键词",
   "Search.search_results": "搜索结果",
+  "Search.id_matches": "ID 精确匹配",
   "Search.search_result_pages": "搜索分页",
   "Settings.reading": "正在读取…",
   "Settings.image_cache_cleared": "图片缓存已清理",
