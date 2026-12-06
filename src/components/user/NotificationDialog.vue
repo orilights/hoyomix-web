@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
 import { t } from '@/i18n'
+import { useAuthStore } from '@/store/auth'
 import NotificationPanel from './NotificationPanel.vue'
 
+const { userId } = defineProps<{ userId: string }>()
 const visible = defineModel<boolean>({ required: true })
 
+const auth = useAuthStore()
 const queryClient = useQueryClient()
 
 function onUnreadCountChange(count: number) {
-  queryClient.setQueryData(['notificationUnreadCount'], { count })
+  if (auth.user?.id === userId)
+    queryClient.setQueryData(['notificationUnreadCount', userId], { count })
 }
 </script>
 

@@ -83,8 +83,6 @@ async function handleLogin() {
   toast.success(t('AuthDialog.signed_in'))
   if (route.name === 'EmailVerified')
     router.replace('/')
-  else
-    location.reload()
 }
 
 async function handleRegister() {

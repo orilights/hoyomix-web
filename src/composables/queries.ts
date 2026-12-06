@@ -40,6 +40,7 @@ import {
   removeAlbumFavoriteApi,
   updatePlaylistSongsApi,
 } from '@/api/music'
+import { getNotificationUnreadCountApi } from '@/api/notification'
 import { getAllSongTagSongsApi, getSongLyricLanguagesApi, getSongTagApi, getSongTagsApi, getSongTagSongsApi } from '@/api/song-tags'
 import { getUserNameAvailabilityApi } from '@/api/user'
 import { LocalizedError } from '@/i18n/error'
@@ -327,20 +328,35 @@ export function useFavoritePlaylistsQuery() {
 }
 
 export function usePlaylistDetailQuery(id: Ref<string | null>) {
+  const auth = useAuthStore()
   return useQuery({
-    queryKey: computed(() => ['playlistDetail', id.value]),
+    queryKey: computed(() => ['playlistDetail', id.value, auth.user?.id ?? null]),
     queryFn: () => getPlaylistDetailApi(id.value!),
-    enabled: computed(() => !!id.value),
+    enabled: computed(() => !!id.value && !auth.isPending),
     refetchOnMount: 'always',
   })
 }
 
 export function usePlaylistReviewQuery(id: Ref<string>, enabled: Ref<boolean>) {
+  const auth = useAuthStore()
   return useQuery({
-    queryKey: computed(() => ['playlistReview', id.value]),
+    queryKey: computed(() => ['playlistReview', id.value, auth.user?.id ?? null]),
     queryFn: () => getPlaylistReviewApi(id.value),
-    enabled,
+    enabled: computed(() => enabled.value && auth.isLoggedIn && !auth.isPending),
     staleTime: 1000 * 60 * 5,
+  })
+}
+
+export function useNotificationUnreadCountQuery() {
+  const auth = useAuthStore()
+  return useQuery({
+    queryKey: computed(() => ['notificationUnreadCount', auth.user?.id ?? null]),
+    queryFn: getNotificationUnreadCountApi,
+    enabled: computed(() => auth.isLoggedIn && !auth.isPending),
+    refetchInterval: 60 * 1000,
+    staleTime: 30 * 1000,
+    // 未读计数轮询失败时静默处理，避免反复打扰用户
+    retry: false,
   })
 }
 

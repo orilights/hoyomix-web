@@ -103,26 +103,30 @@ export const useMainStore = defineStore('main', {
     async addFavoriteSong(songId: number) {
       if (this.favoriteSongIds.includes(songId))
         return
+      const revision = this.favoritesRevision
       this.favoriteSongIds.push(songId)
       try {
         await addFavoriteApi(songId)
         void queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
       }
       catch {
-        this.favoriteSongIds = this.favoriteSongIds.filter(id => id !== songId)
+        if (revision === this.favoritesRevision)
+          this.favoriteSongIds = this.favoriteSongIds.filter(id => id !== songId)
         throw new LocalizedError('main.failed_to_save_favorite')
       }
     },
     async removeFavoriteSong(songId: number) {
       if (!this.favoriteSongIds.includes(songId))
         return
+      const revision = this.favoritesRevision
       this.favoriteSongIds = this.favoriteSongIds.filter(id => id !== songId)
       try {
         await removeFavoriteApi(songId)
         void queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
       }
       catch {
-        this.favoriteSongIds.push(songId)
+        if (revision === this.favoritesRevision)
+          this.favoriteSongIds.push(songId)
         throw new LocalizedError('main.failed_to_remove_favorite')
       }
     },
@@ -141,26 +145,30 @@ export const useMainStore = defineStore('main', {
     async addFavoritePlaylist(id: string) {
       if (this.favoritePlaylistIds.includes(id))
         return
+      const revision = this.favoritesRevision
       this.favoritePlaylistIds.push(id)
       try {
         await addPlaylistFavoriteApi(id)
         void queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
       }
       catch {
-        this.favoritePlaylistIds = this.favoritePlaylistIds.filter(pid => pid !== id)
+        if (revision === this.favoritesRevision)
+          this.favoritePlaylistIds = this.favoritePlaylistIds.filter(pid => pid !== id)
         throw new LocalizedError('main.failed_to_save_favorite')
       }
     },
     async removeFavoritePlaylist(id: string) {
       if (!this.favoritePlaylistIds.includes(id))
         return
+      const revision = this.favoritesRevision
       this.favoritePlaylistIds = this.favoritePlaylistIds.filter(pid => pid !== id)
       try {
         await removePlaylistFavoriteApi(id)
         void queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
       }
       catch {
-        this.favoritePlaylistIds.push(id)
+        if (revision === this.favoritesRevision)
+          this.favoritePlaylistIds.push(id)
         throw new LocalizedError('main.failed_to_remove_favorite')
       }
     },

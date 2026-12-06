@@ -12,6 +12,7 @@ import {
 } from '@/api/notification'
 import { songInfoOptions } from '@/composables/queries'
 import { t } from '@/i18n'
+import { useAuthStore } from '@/store/auth'
 import { formatRelativeTime } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
 
@@ -22,6 +23,12 @@ const emit = defineEmits<{
 
 const queryClient = useQueryClient()
 const router = useRouter()
+const auth = useAuthStore()
+const userId = auth.user?.id
+let disposed = false
+onScopeDispose(() => {
+  disposed = true
+})
 
 const loading = ref(false)
 const loadError = ref(false)
@@ -75,7 +82,7 @@ async function markRead(id: number) {
   emit('unreadCountChange', unreadCount.value)
   try {
     await markNotificationReadApi(id)
-    queryClient.setQueryData(['notificationUnreadCount'], { count: unreadCount.value })
+    emit('unreadCountChange', unreadCount.value)
   }
   catch (e) {
     // 回滚乐观更新
@@ -96,7 +103,7 @@ async function markAllRead() {
   emit('unreadCountChange', 0)
   try {
     await markAllNotificationsReadApi()
-    queryClient.setQueryData(['notificationUnreadCount'], { count: 0 })
+    emit('unreadCountChange', unreadCount.value)
   }
   catch (e) {
     // 回滚乐观更新
@@ -123,7 +130,7 @@ async function removeNotification(id: number) {
   try {
     await deleteNotificationApi(id)
     if (wasUnread)
-      queryClient.setQueryData(['notificationUnreadCount'], { count: unreadCount.value })
+      emit('unreadCountChange', unreadCount.value)
   }
   catch (e) {
     // 回滚：重新插入到原位置
@@ -211,11 +218,15 @@ async function openNotification(notification: Notification) {
       getCommentLocationApi(metadata.commentId, metadata.postId),
       resolveCommentPath(metadata.postId),
     ])
+    if (disposed || auth.user?.id !== userId)
+      return
     if (!path) {
       toast.error(t('NotificationPanel.unable_to_find_the_page_for_this_comment'))
       return
     }
     await markRead(notification.id)
+    if (disposed || auth.user?.id !== userId)
+      return
     // 定位接口返回的是当前页码，评论页缓存仍可能保留旧的分页结果。
     void queryClient.invalidateQueries({ queryKey: ['commentThreads', metadata.postId] })
     void queryClient.invalidateQueries({ queryKey: ['commentReplies', metadata.postId, location.threadId] })
