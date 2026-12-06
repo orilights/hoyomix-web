@@ -68,6 +68,8 @@ watch(() => auth.user?.id ?? null, (userId, previousUserId) => {
     ['albumFavorites', previousUserId ?? null],
     ['myPlaylists', previousUserId ?? null],
     ['favoritePlaylists', previousUserId ?? null],
+    ['playlistCollections', previousUserId ?? undefined],
+    ['playlistCollection', previousUserId ?? undefined],
     ['playlistDetail'],
     ['playlistReview'],
     ['notificationUnreadCount', previousUserId ?? null],

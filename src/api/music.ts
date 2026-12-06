@@ -1,4 +1,4 @@
-import type { AlbumInfo, AlbumListItemInfo, AppConfigResponse, ArtistInfo, ArtistOverviewItem, ArtistTypeInfo, ContributionInfo, ContributionRankingPeriod, ContributionRankingResponse, EditRequestResponse, MapSongsParams, MapSongsResponse, MapSongsSort, MapTreeNode, PlaylistCreateData, PlaylistDetail, PlaylistListItem, PlaylistListResponse, PlaylistReview, PlaylistSongItem, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod, RankingResponse, SongCreditsChange, SongInfo, SongInfoChange, SongLyricInfo, SongMapsChange, SongMediaResponse, SongTagsChange } from '@/types/core'
+import type { AlbumInfo, AlbumListItemInfo, AppConfigResponse, ArtistInfo, ArtistOverviewItem, ArtistTypeInfo, ContributionInfo, ContributionRankingPeriod, ContributionRankingResponse, EditRequestResponse, MapSongsParams, MapSongsResponse, MapSongsSort, MapTreeNode, PlaylistCollectionDetail, PlaylistCollectionFields, PlaylistCollectionSummary, PlaylistCollectionUpdate, PlaylistCreateData, PlaylistDetail, PlaylistListItem, PlaylistListResponse, PlaylistReview, PlaylistSongItem, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod, RankingResponse, SongCreditsChange, SongInfo, SongInfoChange, SongLyricInfo, SongMapsChange, SongMediaResponse, SongTagsChange } from '@/types/core'
 
 import type { EditRequestDetail, EditRequestList, EditRequestParams } from '@/types/edit-request'
 
@@ -165,6 +165,26 @@ export function getPublicPlaylistsApi(params?: PlaylistsQueryParams) {
 
 export function getMyPlaylistsApi() {
   return fetchJson<PlaylistListItem[]>(`${apiBase}/playlists/me`)
+}
+
+export function getPlaylistCollectionsApi() {
+  return fetchJson<PlaylistCollectionSummary[]>(`${apiBase}/playlist-collections`)
+}
+
+export function getPlaylistCollectionApi(id: string) {
+  return fetchJson<PlaylistCollectionDetail>(`${apiBase}/playlist-collections/${encodeURIComponent(id)}`)
+}
+
+export function createPlaylistCollectionApi(data: PlaylistCollectionFields) {
+  return fetchJsonMutation<PlaylistCollectionDetail>(`${apiBase}/playlist-collections`, 'POST', data)
+}
+
+export function updatePlaylistCollectionApi(id: string, data: PlaylistCollectionUpdate) {
+  return fetchJsonMutation<PlaylistCollectionDetail>(`${apiBase}/playlist-collections/${encodeURIComponent(id)}`, 'PUT', data)
+}
+
+export function deletePlaylistCollectionApi(id: string) {
+  return fetchJsonMutation<void>(`${apiBase}/playlist-collections/${encodeURIComponent(id)}`, 'DELETE')
 }
 
 export function getPlaylistDetailApi(id: string) {

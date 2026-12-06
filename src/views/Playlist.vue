@@ -429,6 +429,7 @@ async function deletePlaylist() {
     queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
     queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
     queryClient.invalidateQueries({ queryKey: ['playlists'] })
+    queryClient.invalidateQueries({ queryKey: ['playlistCollection'] })
     showDeleteConfirm.value = false
     toast.success(t('Playlist.playlist_deleted'))
     router.push({ name: 'Playlists' })

@@ -10,6 +10,16 @@ export class NotFoundError extends Error {
   }
 }
 
+export class HttpMutationError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'HttpMutationError'
+    this.status = status
+  }
+}
+
 type ResponseFormat = 'raw' | 'user-service'
 
 async function parseUserServiceResponse<T>(res: Response): Promise<T> {
@@ -45,7 +55,7 @@ export async function fetchJsonMutation<T>(url: string, method: string, body?: u
     return parseUserServiceResponse<T>(res)
   if (!res.ok) {
     const message = (await res.json()).error
-    throw message ? new Error(message) : new LocalizedError('App.unknown_error')
+    throw new HttpMutationError(message || t('App.unknown_error'), res.status)
   }
   if (res.status === 204 || res.headers.get('content-length') === '0')
     return undefined as T

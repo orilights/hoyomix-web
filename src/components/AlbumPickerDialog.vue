@@ -6,6 +6,7 @@ import { getPublishDate } from '@/utils/time'
 const props = defineProps<{
   selectedIds: number[]
   title?: string
+  single?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -36,10 +37,12 @@ const filteredAlbums = computed(() => {
 
 function toggle(id: number) {
   const idx = localSelected.value.indexOf(id)
-  if (idx === -1)
-    localSelected.value.push(id)
-  else
+  if (idx !== -1)
     localSelected.value.splice(idx, 1)
+  else if (props.single)
+    localSelected.value = [id]
+  else
+    localSelected.value.push(id)
 }
 
 function confirm() {

@@ -178,6 +178,7 @@ async function submit() {
     void queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
     void queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
     void queryClient.invalidateQueries({ queryKey: ['playlists'] })
+    void queryClient.invalidateQueries({ queryKey: ['playlistCollection'] })
     visible.value = false
     emit('success', playlistId)
   }
