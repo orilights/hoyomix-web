@@ -2,9 +2,9 @@
 import type { PlaylistSongItem } from '@/types/core'
 import type { SongListGroup } from '@/types/song-list'
 import { useMediaQuery } from '@vueuse/core'
-import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import SongListPlaybackDialog from '@/components/SongListPlaybackDialog.vue'
+import SongQueueAddDialog from '@/components/SongQueueAddDialog.vue'
 import { useDragAutoScroll } from '@/composables/useDragAutoScroll'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
@@ -58,6 +58,7 @@ const { isDragging, start: startSortScroll, stop: stopSortScroll } = useDragAuto
 const showSmColumns = useMediaQuery('(min-width: 640px)')
 const showMdColumns = useMediaQuery('(min-width: 768px)')
 const playbackDialog = useTemplateRef<InstanceType<typeof SongListPlaybackDialog>>('playbackDialog')
+const queueAddDialog = useTemplateRef<InstanceType<typeof SongQueueAddDialog>>('queueAddDialog')
 
 const displayRows = computed<DisplayRow[]>({
   get: () => {
@@ -149,11 +150,6 @@ function playSong(song: PlaylistSongItem) {
     loadSong: async () => song,
     loadSongs: props.loadPlaybackSongs ?? (async () => songs),
   })
-}
-
-function addSongToPlaylist(song: PlaylistSongItem) {
-  const { isNew } = player.addToPlaylist(song)
-  toast.success(isNew ? t('SongList.added_to_queue') : t('SongList.song_is_already_in_the_queue'))
 }
 
 function handleDragStart(event: { originalEvent?: MouseEvent | TouchEvent }) {
@@ -341,7 +337,7 @@ function handleDragEnd() {
                     size="xs"
                     variant="ghost"
                     :title="t('SongList.add_to_queue')"
-                    @click="addSongToPlaylist(row.song)"
+                    @click="queueAddDialog?.add(row.song)"
                   >
                     <LucidePlus class="size-4" />
                   </AppButton>
@@ -368,6 +364,7 @@ function handleDragEnd() {
       </slot>
     </div>
     <SongListPlaybackDialog ref="playbackDialog" />
+    <SongQueueAddDialog ref="queueAddDialog" />
   </div>
 </template>
 

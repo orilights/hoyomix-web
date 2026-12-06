@@ -1,4 +1,4 @@
-import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlaylistItem, PlayMode, SongListPlayBehavior, SongMediaItem } from '@/types/player'
+import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlaylistItem, PlayMode, SongListPlayBehavior, SongMediaItem, SongQueueAddBehavior } from '@/types/player'
 import type { SleepTimerPreferences } from '@/utils/sleep-timer'
 import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
@@ -21,6 +21,7 @@ export const usePlayerStore = defineStore('player', {
     playMode: 'sequential' as PlayMode,
     shuffleState: createShuffleState(),
     songListPlayBehavior: 'ask' as SongListPlayBehavior,
+    songQueueAddBehavior: 'ask' as SongQueueAddBehavior,
     volume: 0.8,
     quality: 5 as AudioQuality,
     showSpectrum: false,
@@ -435,15 +436,10 @@ export const usePlayerStore = defineStore('player', {
       return { index: existingIndex, isNew: false }
     },
 
-    async insertNextAndPlay(item: PlaylistItem) {
+    insertNext(item: PlaylistItem) {
       const existingIndex = this.playlist.findIndex(song => song.songId === item.songId)
-      if (existingIndex === this.currentIndex && existingIndex !== -1) {
-        await this.playSong(existingIndex)
-        return
-      }
-      if (this.beforeSongTransition())
-        return
-
+      if (existingIndex !== -1 && existingIndex === this.currentIndex)
+        return null
       this.syncShuffleState()
       if (existingIndex !== -1) {
         this.playlist.splice(existingIndex, 1)
@@ -453,6 +449,32 @@ export const usePlayerStore = defineStore('player', {
 
       const nextIndex = this.currentIndex >= 0 ? this.currentIndex + 1 : 0
       this.playlist.splice(nextIndex, 0, item)
+      return nextIndex
+    },
+
+    queueNext(item: PlaylistItem) {
+      if (this.insertNext(item) === null)
+        return false
+      this.syncShuffleState()
+      if (this.playMode === 'shuffle') {
+        const { history, cursor, remaining } = this.shuffleState
+        const upcoming = history.splice(cursor + 1)
+        this.shuffleState.remaining = [...new Set([item.songId, ...upcoming, ...remaining])]
+      }
+      return true
+    },
+
+    async insertNextAndPlay(item: PlaylistItem) {
+      if (this.currentSong?.songId === item.songId) {
+        await this.playSong(this.currentIndex)
+        return
+      }
+      if (this.beforeSongTransition())
+        return
+
+      const nextIndex = this.insertNext(item)
+      if (nextIndex === null)
+        return
       this.consecutiveErrorCount = 0
       await this.playSong(nextIndex, false)
     },
@@ -729,6 +751,8 @@ export const usePlayerStore = defineStore('player', {
         store.enableMediaSession = true
       if (!['ask', 'replace', 'insert-next'].includes(store.songListPlayBehavior))
         store.songListPlayBehavior = 'ask'
+      if (!['ask', 'insert-next', 'append'].includes(store.songQueueAddBehavior))
+        store.songQueueAddBehavior = 'ask'
       store.spectrumSettings = normalizeSpectrumSettings(store.spectrumSettings ?? {})
       if (store.mobileFullscreenLayout !== 'lyrics' && store.mobileFullscreenLayout !== 'cover')
         store.mobileFullscreenLayout = 'cover'
@@ -753,6 +777,7 @@ export const usePlayerStore = defineStore('player', {
       'playMode',
       'shuffleState',
       'songListPlayBehavior',
+      'songQueueAddBehavior',
       'volume',
       'quality',
       'showSpectrum',
