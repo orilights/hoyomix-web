@@ -34,6 +34,7 @@ const emit = defineEmits<{
   play: []
   prev: []
   next: []
+  addToQueue: []
   addToPlaylist: []
   editInfo: []
   editCredits: []
@@ -105,6 +106,10 @@ const infoEditOptions = computed<DropdownOption[]>(() => {
       <LucidePlay class="size-4" fill="currentColor" />{{ t('MusicActions.play') }}
     </AppButton>
   </Tooltip>
+
+  <AppButton @click="emit('addToQueue')">
+    <LucidePlus class="size-4" />{{ t('SongList.add_to_queue') }}
+  </AppButton>
 
   <FavoriteButton type="song" :song-id="musicInfo.id" variant="action" />
 

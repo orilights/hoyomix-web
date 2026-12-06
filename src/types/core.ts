@@ -264,6 +264,33 @@ export interface PlaylistListResponse {
   items: PlaylistListItem[]
 }
 
+export interface PlaylistCollectionFields {
+  name: string
+  description: string
+  coverAlbumId: number | null
+}
+
+export interface PlaylistCollectionSummary extends PlaylistCollectionFields {
+  id: string
+  createdAt: string
+  updatedAt: string
+  itemCount: number
+}
+
+export type PlaylistCollectionItem
+  = | { playlistId: string, status: 'available', playlist: Pick<PlaylistListItem, 'id' | 'name' | 'coverAlbumId'> }
+    | { playlistId: string, status: 'unavailable' }
+
+export interface PlaylistCollectionDetail extends PlaylistCollectionSummary {
+  version: number
+  items: PlaylistCollectionItem[]
+}
+
+export interface PlaylistCollectionUpdate extends PlaylistCollectionFields {
+  version: number
+  playlistIds: string[]
+}
+
 export type MapSongsSort = 'region' | 'album_asc' | 'album_desc'
 
 export interface MapSongsParams {

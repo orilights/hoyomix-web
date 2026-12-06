@@ -1,29 +1,23 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
-import { getNotificationUnreadCountApi } from '@/api/notification'
+import { useNotificationUnreadCountQuery } from '@/composables/queries'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 
 const auth = useAuthStore()
-const { isLoggedIn } = storeToRefs(auth)
+const userId = computed(() => auth.user?.id)
 
 const showNotificationDialog = ref(false)
 
-const { data: unreadCountData } = useQuery({
-  queryKey: ['notificationUnreadCount'],
-  queryFn: getNotificationUnreadCountApi,
-  enabled: isLoggedIn,
-  refetchInterval: 60 * 1000,
-  staleTime: 30 * 1000,
-  // 未读计数轮询失败时静默处理，避免反复打扰用户
-  retry: false,
+const { data: unreadCountData } = useNotificationUnreadCountQuery()
+watch(userId, () => {
+  showNotificationDialog.value = false
 })
 
 const hasUnread = computed(() => (unreadCountData.value?.count ?? 0) > 0)
 </script>
 
 <template>
-  <Tooltip v-if="isLoggedIn" :content="t('NotificationBell.inbox')" placement="bottom" align="center">
+  <Tooltip v-if="userId" :content="t('NotificationBell.inbox')" placement="bottom" align="center">
     <AppButton
       icon-only
       shape="pill"
@@ -38,5 +32,5 @@ const hasUnread = computed(() => (unreadCountData.value?.count ?? 0) > 0)
       />
     </AppButton>
   </Tooltip>
-  <NotificationDialog v-if="isLoggedIn" v-model="showNotificationDialog" />
+  <NotificationDialog v-if="userId" :key="userId" v-model="showNotificationDialog" :user-id="userId" />
 </template>

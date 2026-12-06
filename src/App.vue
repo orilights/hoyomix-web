@@ -66,6 +66,13 @@ watch(() => auth.user?.id ?? null, (userId, previousUserId) => {
   store.clearFavorites()
   const queryKeys = [
     ['albumFavorites', previousUserId ?? null],
+    ['myPlaylists', previousUserId ?? null],
+    ['favoritePlaylists', previousUserId ?? null],
+    ['playlistCollections', previousUserId ?? undefined],
+    ['playlistCollection', previousUserId ?? undefined],
+    ['playlistDetail'],
+    ['playlistReview'],
+    ['notificationUnreadCount', previousUserId ?? null],
     ['commentThreads'],
     ['commentReplies'],
     ['editRequests'],

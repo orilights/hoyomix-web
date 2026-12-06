@@ -23,21 +23,18 @@ usePageSeo({
 const route = useRoute()
 const router = useRouter()
 const tab = computed<string>({
-  get: () => route.query.tab === 'mine' || route.query.tab === 'favorites' ? route.query.tab : 'public',
+  get: () => route.query.tab === 'mine' || route.query.tab === 'favorites' || route.query.tab === 'collections' ? route.query.tab : 'public',
   set: (val) => { void router.replace({ query: { ...route.query, tab: val === 'public' ? undefined : val } }) },
 })
 
 const homeContainer = useTemplateRef<HTMLElement>('homeContainer')
 const { width: containerWidth } = useElementSize(homeContainer)
 
-const gridColumns = computed(() => {
-  const num = Math.floor(containerWidth.value / 200)
-  if (num < 2)
-    return 2
-  return num
-})
+const gridTemplateColumns = computed(() =>
+  `repeat(${Math.max(2, Math.floor(containerWidth.value / 200))}, minmax(0px, 1fr))`,
+)
 
-const tabOptions = [
+const tabOptions = computed(() => [
   { key: 'public', get label() {
     return t('Playlists.community')
   } },
@@ -47,7 +44,8 @@ const tabOptions = [
   { key: 'favorites', get label() {
     return t('Playlists.favorites')
   } },
-]
+  ...(isLoggedIn.value ? [{ key: 'collections', label: t('PlaylistCollection.mine') }] : []),
+])
 
 watch(isLoggedIn, (v) => {
   if (!v)
@@ -55,13 +53,14 @@ watch(isLoggedIn, (v) => {
 })
 
 watch([tab, () => auth.isPending], ([val, pending]) => {
-  if (!pending && (val === 'mine' || val === 'favorites') && !isLoggedIn.value) {
+  if (!pending && val !== 'public' && !isLoggedIn.value) {
     auth.requireLogin()
     tab.value = 'public'
   }
 })
 
 const showCreateDialog = ref(false)
+const collectionsPanel = useTemplateRef('collectionsPanel')
 const deletePlaylistId = ref<string | null>(null)
 const deletingPlaylist = ref(false)
 const showDeleteDialog = computed({
@@ -75,7 +74,10 @@ const showDeleteDialog = computed({
 function openCreate() {
   if (!auth.requireLogin())
     return
-  showCreateDialog.value = true
+  if (tab.value === 'collections')
+    collectionsPanel.value?.openCreate()
+  else
+    showCreateDialog.value = true
 }
 
 const publicItems = ref<PlaylistListItem[]>([])
@@ -157,6 +159,7 @@ async function confirmDeletePlaylist() {
     void queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
     void queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
     void queryClient.invalidateQueries({ queryKey: ['playlists'] })
+    void queryClient.invalidateQueries({ queryKey: ['playlistCollection'] })
     toast.success(t('Playlists.deleted'))
   }
   catch (error) {
@@ -184,10 +187,11 @@ onMounted(() => {
     <PageHeader :title="t('Home.playlists')" :subtitle="t('Home.discover_and_manage_playlists')">
       <template #extra>
         <AppButton
+          v-if="tab !== 'collections' || (isLoggedIn && !auth.isPending)"
           variant="primary"
           @click="openCreate"
         >
-          <LucidePlus class="size-4" />{{ t('DesktopSidebar.new_playlist') }}
+          <LucidePlus class="size-4" />{{ tab === 'collections' ? t('PlaylistCollection.create') : t('DesktopSidebar.new_playlist') }}
         </AppButton>
       </template>
     </PageHeader>
@@ -196,6 +200,13 @@ onMounted(() => {
       v-model="tab"
       :options="tabOptions"
       class="mb-6"
+    />
+
+    <MyPlaylistCollections
+      v-if="tab === 'collections' && isLoggedIn && !auth.isPending"
+      :key="auth.user?.id"
+      ref="collectionsPanel"
+      :grid-template-columns="gridTemplateColumns"
     />
 
     <div v-if="tab === 'public'">
@@ -211,9 +222,7 @@ onMounted(() => {
         </div>
         <div
           v-else class="grid justify-center"
-          :style="{
-            gridTemplateColumns: `repeat(${gridColumns}, minmax(0px, 1fr))`,
-          }"
+          :style="{ gridTemplateColumns }"
         >
           <PlaylistCard v-for="pl in publicItems" :key="pl.id" :playlist="pl" show-owner />
         </div>
@@ -248,16 +257,14 @@ onMounted(() => {
         </div>
         <div
           v-else class="grid justify-center"
-          :style="{
-            gridTemplateColumns: `repeat(${gridColumns}, minmax(0px, 1fr))`,
-          }"
+          :style="{ gridTemplateColumns }"
         >
           <PlaylistCard v-for="pl in favoritePlaylists" :key="pl.id" :playlist="pl" />
         </div>
       </AsyncFade>
     </div>
 
-    <div v-else>
+    <div v-else-if="tab === 'mine'">
       <AsyncFade>
         <PageLoading v-if="auth.isPending" />
         <div v-else-if="!isLoggedIn" class="text-center py-16 text-gray-400">
@@ -275,9 +282,7 @@ onMounted(() => {
         </div>
         <div
           v-else class="grid justify-center"
-          :style="{
-            gridTemplateColumns: `repeat(${gridColumns}, minmax(0px, 1fr))`,
-          }"
+          :style="{ gridTemplateColumns }"
         >
           <PlaylistCard
             v-for="pl in myPlaylists"

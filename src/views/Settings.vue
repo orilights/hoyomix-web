@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, SongListPlayBehavior } from '@/types/player'
+import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, SongListPlayBehavior, SongQueueAddBehavior } from '@/types/player'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
@@ -45,7 +45,7 @@ async function clearImageCache() {
     toast.error(imageCacheError.value || t('Settings.failed_to_clear_image_cache_please_try_again_later'))
 }
 const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, mobileFullscreenLayout, fullscreenCoverShape, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
-const { fullscreenBackgroundStyle, lyricsPerspective } = storeToRefs(player)
+const { fullscreenBackgroundStyle, lyricsPerspective, songQueueAddBehavior } = storeToRefs(player)
 const { user, isLoggedIn } = storeToRefs(auth)
 
 const songListPlayOptions: { value: SongListPlayBehavior, label: string }[] = [
@@ -59,6 +59,11 @@ const songListPlayOptions: { value: SongListPlayBehavior, label: string }[] = [
     return t('MusicActions.play_next')
   } },
 ]
+const songQueueAddOptions = computed(() => [
+  { value: 'ask', label: t('Settings.ask_me') },
+  { value: 'insert-next', label: t('SongQueueAddDialog.play_next') },
+  { value: 'append', label: t('SongQueueAddDialog.append_to_queue') },
+])
 const lyricsSourceOptions = [
   { value: 'ncm', get label() {
     return t('Settings.netease_cloud_music')
@@ -442,6 +447,18 @@ onMounted(() => {
               :options="songListPlayOptions"
               :model-value="songListPlayBehavior"
               @update:model-value="player.setSongListPlayBehavior($event as SongListPlayBehavior)"
+            />
+          </div>
+
+          <div>
+            <div id="song-queue-add-heading" class="font-bold text-lg mb-2">
+              {{ t('Settings.default_song_queue_add_action') }}
+            </div>
+            <RadioGroup
+              aria-labelledby="song-queue-add-heading"
+              :options="songQueueAddOptions"
+              :model-value="songQueueAddBehavior"
+              @update:model-value="songQueueAddBehavior = $event as SongQueueAddBehavior"
             />
           </div>
 

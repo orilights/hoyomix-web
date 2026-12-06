@@ -178,12 +178,16 @@ async function saveSorting() {
   if (!canEdit.value || !playlist.value || savingOrder.value || sortDragging.value || !orderChanged.value)
     return false
   const id = playlist.value.id
+  const revision = store.favoritesRevision
+  const queryKey = ['playlistDetail', id, user.value?.id ?? null]
   const songs = [...draftSongs.value]
   savingOrder.value = true
   try {
     await savePlaylistOrder({ id, songIds: songs.map(song => song.songId) })
+    if (revision !== store.favoritesRevision || id !== playlistId.value)
+      return false
     // 同步详情缓存，避免退出排序模式时被旧顺序覆盖。
-    queryClient.setQueryData(['playlistDetail', id], { ...playlist.value, songs })
+    queryClient.setQueryData<typeof playlist.value>(queryKey, current => current && { ...current, songs })
     localSongs.value = songs
     sorting.value = false
     draftSongs.value = []
@@ -425,6 +429,7 @@ async function deletePlaylist() {
     queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
     queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
     queryClient.invalidateQueries({ queryKey: ['playlists'] })
+    queryClient.invalidateQueries({ queryKey: ['playlistCollection'] })
     showDeleteConfirm.value = false
     toast.success(t('Playlist.playlist_deleted'))
     router.push({ name: 'Playlists' })

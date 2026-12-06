@@ -1,4 +1,4 @@
-import type { ContributionRankingPeriod, MapSongsParams, MapSongsSort, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod } from '@/types/core'
+import type { ContributionRankingPeriod, MapSongsParams, MapSongsSort, PlaylistCollectionFields, PlaylistCollectionUpdate, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod } from '@/types/core'
 import type { EditRequestParams } from '@/types/edit-request'
 import type { SearchType } from '@/types/search'
 
@@ -9,6 +9,8 @@ import { getEmoticonsApi } from '@/api/emoticon'
 import { getChangelog, getNotice } from '@/api/misc'
 import {
   addAlbumFavoriteApi,
+  createPlaylistCollectionApi,
+  deletePlaylistCollectionApi,
   fetchAppConfig,
   getAlbumFavoritesApi,
   getAlbumInfoApi,
@@ -28,6 +30,8 @@ import {
   getMapTreeApi,
   getMyEditRequestsApi,
   getMyPlaylistsApi,
+  getPlaylistCollectionApi,
+  getPlaylistCollectionsApi,
   getPlaylistDetailApi,
   getPlaylistReviewApi,
   getPublicPlaylistsApi,
@@ -38,8 +42,10 @@ import {
   getSongInfoApi,
   getWordLyricsApi,
   removeAlbumFavoriteApi,
+  updatePlaylistCollectionApi,
   updatePlaylistSongsApi,
 } from '@/api/music'
+import { getNotificationUnreadCountApi } from '@/api/notification'
 import { getAllSongTagSongsApi, getSongLyricLanguagesApi, getSongTagApi, getSongTagsApi, getSongTagSongsApi } from '@/api/song-tags'
 import { getUserNameAvailabilityApi } from '@/api/user'
 import { LocalizedError } from '@/i18n/error'
@@ -298,12 +304,50 @@ export function useTagAlbumsQuery(tagType: string, tagName: Ref<string | null>, 
   })
 }
 
-export function usePublicPlaylistsQuery(params: Ref<PlaylistsQueryParams>) {
+export function usePublicPlaylistsQuery(params: Ref<PlaylistsQueryParams>, enabled = ref(true)) {
   return useQuery({
     queryKey: computed(() => ['playlists', params.value]),
     queryFn: () => getPublicPlaylistsApi(params.value),
+    enabled,
     staleTime: 1000 * 30,
   })
+}
+
+export function usePlaylistCollectionsQuery() {
+  const auth = useAuthStore()
+  return useQuery({
+    queryKey: computed(() => ['playlistCollections', auth.user?.id]),
+    queryFn: getPlaylistCollectionsApi,
+    enabled: computed(() => auth.isLoggedIn && !auth.isPending),
+    staleTime: 0,
+  })
+}
+
+export function usePlaylistCollectionQuery(id: Ref<string>) {
+  const auth = useAuthStore()
+  return useQuery({
+    queryKey: computed(() => ['playlistCollection', auth.user?.id, id.value] as const),
+    queryFn: ({ queryKey: [, , collectionId] }) => getPlaylistCollectionApi(collectionId),
+    enabled: computed(() => auth.isLoggedIn && !auth.isPending && !!id.value),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  })
+}
+
+export function useCreatePlaylistCollection() {
+  return useMutation({
+    mutationFn: (data: PlaylistCollectionFields) => createPlaylistCollectionApi(data),
+  })
+}
+
+export function useUpdatePlaylistCollection() {
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string, data: PlaylistCollectionUpdate }) => updatePlaylistCollectionApi(id, data),
+  })
+}
+
+export function useDeletePlaylistCollection() {
+  return useMutation({ mutationFn: deletePlaylistCollectionApi })
 }
 
 export function useMyPlaylistsQuery(enabled: Ref<boolean> = ref(true)) {
@@ -327,20 +371,35 @@ export function useFavoritePlaylistsQuery() {
 }
 
 export function usePlaylistDetailQuery(id: Ref<string | null>) {
+  const auth = useAuthStore()
   return useQuery({
-    queryKey: computed(() => ['playlistDetail', id.value]),
+    queryKey: computed(() => ['playlistDetail', id.value, auth.user?.id ?? null]),
     queryFn: () => getPlaylistDetailApi(id.value!),
-    enabled: computed(() => !!id.value),
+    enabled: computed(() => !!id.value && !auth.isPending),
     refetchOnMount: 'always',
   })
 }
 
 export function usePlaylistReviewQuery(id: Ref<string>, enabled: Ref<boolean>) {
+  const auth = useAuthStore()
   return useQuery({
-    queryKey: computed(() => ['playlistReview', id.value]),
+    queryKey: computed(() => ['playlistReview', id.value, auth.user?.id ?? null]),
     queryFn: () => getPlaylistReviewApi(id.value),
-    enabled,
+    enabled: computed(() => enabled.value && auth.isLoggedIn && !auth.isPending),
     staleTime: 1000 * 60 * 5,
+  })
+}
+
+export function useNotificationUnreadCountQuery() {
+  const auth = useAuthStore()
+  return useQuery({
+    queryKey: computed(() => ['notificationUnreadCount', auth.user?.id ?? null]),
+    queryFn: getNotificationUnreadCountApi,
+    enabled: computed(() => auth.isLoggedIn && !auth.isPending),
+    refetchInterval: 60 * 1000,
+    staleTime: 30 * 1000,
+    // 未读计数轮询失败时静默处理，避免反复打扰用户
+    retry: false,
   })
 }
 

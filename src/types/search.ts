@@ -16,6 +16,7 @@ export interface SearchResultItem {
 
 export interface SearchResponse {
   processingTimeMs: number
+  exactResults?: SearchResultItem[]
   results: SearchResultItem[]
 }
 

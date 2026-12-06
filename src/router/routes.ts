@@ -94,6 +94,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/Playlists.vue'),
   },
   {
+    path: '/playlist-collections/:id',
+    name: 'PlaylistCollectionDetail',
+    meta: { showScrollToTop: true },
+    component: () => import('@/views/PlaylistCollection.vue'),
+  },
+  {
     path: '/playlist/:id',
     name: 'PlaylistDetail',
     meta: { showScrollToTop: true },

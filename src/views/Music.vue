@@ -2,6 +2,7 @@
 import type { SongListItemInfo } from '@/types/core'
 import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
+import SongQueueAddDialog from '@/components/SongQueueAddDialog.vue'
 import { useAlbumInfoQuery, useCommentThreadsQuery, usePlaylistDetailQuery, useSongInfoQuery } from '@/composables/queries'
 import { usePageSeo } from '@/composables/usePageSeo'
 import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
@@ -22,6 +23,7 @@ const store = useMainStore()
 const player = usePlayerStore()
 const auth = useAuthStore()
 const queryClient = useQueryClient()
+const queueAddDialog = useTemplateRef<InstanceType<typeof SongQueueAddDialog>>('queueAddDialog')
 
 const { lyricsSource } = storeToRefs(player)
 
@@ -129,6 +131,11 @@ function handlePlay() {
     player.insertNextAndPlay(song)
     toast.success(wasCurrent ? t('SongListPlaybackDialog.current_song_restarted') : t('SongListPlaybackDialog.playing_next'))
   }
+}
+
+function handleAddToQueue() {
+  if (musicInfo.value && albumInfo.value)
+    queueAddDialog.value?.add(currentPlaylistSong.value ?? buildPlaylistItem(musicInfo.value, albumInfo.value))
 }
 
 function findCurrentSongIndex() {
@@ -381,6 +388,7 @@ function refreshSongInfo() {
             :has-pending-edit-request="!!pendingRequest"
             :comment-count="commentCount"
             @play="handlePlay"
+            @add-to-queue="handleAddToQueue"
             @prev="goPrevMusic"
             @next="goNextMusic"
             @add-to-playlist="addSongToUserPlaylist"
@@ -509,6 +517,8 @@ function refreshSongInfo() {
           </div>
         </div>
       </div>
+
+      <SongQueueAddDialog :key="musicId" ref="queueAddDialog" />
 
       <SelectPlaylistDialog
         v-model="showSelectPlaylistDialog"
