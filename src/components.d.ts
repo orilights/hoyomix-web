@@ -169,6 +169,7 @@ declare module 'vue' {
     PlayerBarSongInfo: typeof import('./components/player/PlayerBarSongInfo.vue')['default']
     PlayerControl: typeof import('./components/player/PlayerControl.vue')['default']
     PlayerControlMobile: typeof import('./components/player/PlayerControlMobile.vue')['default']
+    PlayerCoverOptions: typeof import('./components/player/PlayerCoverOptions.vue')['default']
     PlayerFullscreen: typeof import('./components/player/PlayerFullscreen.vue')['default']
     PlayerFullscreenMobile: typeof import('./components/player/PlayerFullscreenMobile.vue')['default']
     PlayerLyrics: typeof import('./components/player/PlayerLyrics.vue')['default']
