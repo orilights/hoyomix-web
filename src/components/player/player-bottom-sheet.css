@@ -1,0 +1,51 @@
+@media (max-width: 767px) {
+  .player-sheet {
+    align-items: flex-end;
+    padding-bottom: 0;
+    background: rgb(0 0 0 / 35%);
+  }
+
+  .player-sheet > .player-sheet-panel {
+    width: 100%;
+    max-width: none;
+    height: 75%;
+    max-height: calc(100% - max(16px, env(safe-area-inset-top)));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 20px 20px 0 0;
+    background: rgb(17 24 39 / 95%);
+    transform: translateY(var(--sheet-drag-offset, 0px));
+    transition: transform 0.3s ease;
+  }
+
+  .player-sheet > .player-sheet-dragging {
+    transition: none;
+  }
+
+  .player-sheet-header {
+    user-select: none;
+    touch-action: none;
+  }
+
+  .player-sheet.player-panel-enter-active,
+  .player-sheet.player-panel-leave-active {
+    transition: background-color 0.3s ease;
+  }
+
+  .player-sheet.player-panel-enter-from,
+  .player-sheet.player-panel-leave-to {
+    background-color: transparent;
+  }
+
+  .player-sheet.player-panel-enter-from > .player-sheet-panel,
+  .player-sheet.player-panel-leave-to > .player-sheet-panel {
+    transform: translateY(100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .player-sheet.player-panel-enter-active,
+    .player-sheet.player-panel-leave-active,
+    .player-sheet > .player-sheet-panel {
+      transition: none;
+    }
+  }
+}

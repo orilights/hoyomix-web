@@ -2,6 +2,7 @@
 import { useElementSize, useFullscreen, useMediaQuery } from '@vueuse/core'
 import { usePlayerCoverColors } from '@/composables/usePlayerCoverColors'
 import { usePlayerLyrics } from '@/composables/usePlayerLyrics'
+import { usePlayerSheetDrag } from '@/composables/usePlayerSheetDrag'
 import { audioQualityOptions, fullscreenBackgroundOptions, getQualityLabel } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
@@ -44,6 +45,12 @@ const showPlayerMenu = ref(false)
 const playerMenuRef = ref<HTMLElement | null>(null)
 const playerMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const playerMenuId = useId()
+const playerMenuDrag = usePlayerSheetDrag(playerMenuRef, showPlayerMenu, isMobileViewport, closePlayerMenu)
+const showAudioQuality = ref(false)
+const audioQualityPanel = useTemplateRef<HTMLElement>('audioQualityPanel')
+const audioQualityTrigger = useTemplateRef<HTMLButtonElement>('audioQualityTrigger')
+const audioQualityId = useId()
+const audioQualityDrag = usePlayerSheetDrag(audioQualityPanel, showAudioQuality, isMobileViewport, closeAudioQuality)
 const headerStartRef = ref<HTMLElement | null>(null)
 const headerEndRef = ref<HTMLElement | null>(null)
 const { width: headerStartWidth } = useElementSize(headerStartRef)
@@ -53,18 +60,66 @@ const headerColumns = computed(() => {
   return `minmax(${sideWidth}px, 1fr) minmax(0, auto) minmax(${sideWidth}px, 1fr)`
 })
 
-function closePlayerMenu(restoreFocus = false) {
+function closePlayerMenu(restoreFocus = isMobileViewport.value) {
   const wasOpen = showPlayerMenu.value
   showPlayerMenu.value = false
-  if (restoreFocus && wasOpen)
-    playerMenuTriggerRef.value?.focus()
+  showAudioQuality.value = false
+  if (restoreFocus && wasOpen) {
+    nextTick(() => {
+      if (!showPlayerMenu.value)
+        playerMenuTriggerRef.value?.focus({ preventScroll: true })
+    })
+  }
+}
+
+async function openPlayerMenu() {
+  closeCoverMenu()
+  showPlayerMenu.value = true
+  await nextTick()
+  if (showPlayerMenu.value)
+    playerMenuRef.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
 }
 
 function togglePlayerMenu() {
-  showPlayerMenu.value = !showPlayerMenu.value
-  closeCoverMenu()
   if (showPlayerMenu.value)
-    nextTick(() => playerMenuRef.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus())
+    closePlayerMenu(false)
+  else
+    openPlayerMenu()
+}
+
+async function openAudioQuality() {
+  showAudioQuality.value = true
+  await nextTick()
+  if (showAudioQuality.value) {
+    const panel = audioQualityPanel.value
+    const selection = panel?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:not(:disabled)')
+    const target = selection ?? panel?.querySelector('button')
+    target?.focus({ preventScroll: true })
+  }
+}
+
+async function closeAudioQuality() {
+  showAudioQuality.value = false
+  await nextTick()
+  if (showPlayerMenu.value && !showAudioQuality.value)
+    audioQualityTrigger.value?.focus({ preventScroll: true })
+}
+
+function onPlayerMenuTab(event: KeyboardEvent) {
+  const panel = event.currentTarget as HTMLElement
+  const items = panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)')
+  if (!items.length)
+    return
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  }
+  else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 let coverPressTimer: ReturnType<typeof setTimeout> | null = null
 let coverPressStart: { x: number, y: number } | null = null
@@ -75,7 +130,7 @@ function closeCoverMenu() {
 }
 
 function openCoverMenu(x: number, y: number) {
-  closePlayerMenu()
+  closePlayerMenu(false)
   const menuWidth = 216
   const menuHeight = 214
   const margin = 8
@@ -147,12 +202,12 @@ function onMobileCoverClick(event: MouseEvent) {
 function onDocumentPointerDown(event: PointerEvent) {
   if (coverMenu.value && !coverMenuRef.value?.contains(event.target as Node))
     closeCoverMenu()
-  if (showPlayerMenu.value && !playerMenuRef.value?.contains(event.target as Node) && !playerMenuTriggerRef.value?.contains(event.target as Node))
+  if (!isMobileViewport.value && showPlayerMenu.value && !playerMenuRef.value?.contains(event.target as Node) && !playerMenuTriggerRef.value?.contains(event.target as Node))
     closePlayerMenu()
 }
 
 function onDocumentKeyDown(event: KeyboardEvent) {
-  const menu = showPlayerMenu.value ? playerMenuRef.value : coverMenu.value ? coverMenuRef.value : null
+  const menu = !isMobileViewport.value && showPlayerMenu.value ? playerMenuRef.value : coverMenu.value ? coverMenuRef.value : null
   if (!menu)
     return
   if (event.key === 'Escape') {
@@ -182,24 +237,30 @@ onMounted(() => {
 watch(isFullscreen, (value) => {
   if (!value) {
     closeCoverMenu()
-    closePlayerMenu()
+    closePlayerMenu(false)
     showSleepTimer.value = false
   }
 })
 watch(isMobileViewport, () => {
   cancelCoverPress()
   closeCoverMenu()
-  closePlayerMenu()
+  closePlayerMenu(false)
 })
 watch(currentSong, (song) => {
-  if (!song)
+  if (!song) {
+    closePlayerMenu(false)
     showSleepTimer.value = false
+  }
 })
 
 const coverUrl = computed(() => {
   if (!currentSong.value)
     return ''
   return getCoverUrl(currentSong.value.albumPlatforms, '800px', currentSong.value.albumCoverUrl)
+})
+const menuCoverUrl = computed(() => {
+  const song = currentSong.value
+  return song ? getCoverUrl(song.albumPlatforms, '128px', song.albumCoverUrl) : ''
 })
 
 const { coverUrl: backgroundCoverUrl, gradient: coverGradient } = usePlayerCoverColors()
@@ -452,6 +513,7 @@ function onHeaderTouchEnd(cancelled = false) {
 
       <PlayerFullscreenMobile
         v-if="isMobileViewport"
+        :inert="showPlayerMenu"
         :parsed-lyrics="parsedLyrics" :has-timestamp="hasTimestamp" :current-line-index="currentLineIndex" :word-lyric-authors="wordLyricAuthors"
         @click="onImmersiveActivity" @activity="onImmersiveActivity"
         @close="close" @to-song="toSong" @to-album="toAlbum" @sleep="showSleepTimer = true"
@@ -480,96 +542,21 @@ function onHeaderTouchEnd(cancelled = false) {
           </button>
         </template>
         <template #more>
-          <div class="relative" @touchstart.stop>
-            <button
-              ref="playerMenuTriggerRef"
-              type="button"
-              class="size-11 inline-flex items-center justify-center text-white/80 hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              :class="{ 'bg-white/10': showPlayerMenu }"
-              :aria-label="t('PlayerFullscreen.player_menu')"
-              aria-haspopup="menu"
-              :aria-expanded="showPlayerMenu"
-              :aria-controls="showPlayerMenu ? playerMenuId : undefined"
-              @click="togglePlayerMenu"
-              @keydown.down.prevent="!showPlayerMenu && togglePlayerMenu()"
-            >
-              <LucideEllipsis class="size-5" />
-            </button>
-            <Transition name="player-menu">
-              <div
-                v-if="showPlayerMenu"
-                :id="playerMenuId"
-                ref="playerMenuRef"
-                role="menu"
-                :aria-label="t('PlayerFullscreen.player_settings')"
-                class="player-popup-menu absolute right-0 bottom-full mb-3 origin-bottom-right max-h-[min(65dvh,480px)] overflow-y-auto"
-                @click="closePlayerMenu()"
-              >
-                <div class="px-3 py-2 text-xs text-white/60">
-                  {{ t('Settings.audio_quality') }}
-                </div>
-                <button v-for="option in audioQualityOptions" :key="option.value" type="button" role="menuitemradio" class="player-menu-item" :aria-checked="player.quality === option.value" :disabled="!player.availableQualities.has(option.value)" @click="player.switchQuality(option.value)">
-                  <span class="flex-1">{{ getQualityLabel(option.value) }}</span>
-                  <LucideCheck v-if="player.quality === option.value" class="size-4 text-blue-400" />
-                </button>
-                <div v-if="!isIOS()" class="flex items-center gap-3 px-3 py-3" @click.stop>
-                  <LucideVolume2 class="size-4 shrink-0" aria-hidden="true" />
-                  <input type="range" min="0" max="1" step="0.01" :value="player.volume" :aria-label="t('PlayerFullscreen.volume')" class="min-w-0 w-full accent-white" @input="player.setVolume(Number(($event.target as HTMLInputElement).value))">
-                </div>
-                <button type="button" role="menuitem" class="player-menu-item" @click="openMobileCoverMenu()">
-                  <LucideImage class="size-4 shrink-0" />{{ t('PlayerFullscreen.cover_settings') }}
-                </button>
-                <button type="button" role="menuitem" class="player-menu-item" :disabled="!isPageFullscreenSupported" @click="togglePageFullscreen()">
-                  <LucideMaximize class="size-4 shrink-0" />{{ isPageFullscreen ? t('PlayerFullscreen.exit_fullscreen') : t('PlayerFullscreen.enter_fullscreen') }}
-                </button>
-                <div class="my-1 border-t border-white/15" />
-                <div role="group" :aria-label="t('Settings.fullscreen_player_background')">
-                  <div class="px-3 py-2 text-xs text-white/60" aria-hidden="true">
-                    {{ t('Settings.fullscreen_player_background') }}
-                  </div>
-                  <button
-                    v-for="option in fullscreenBackgroundOptions" :key="option.value"
-                    type="button" role="menuitemradio" class="player-menu-item"
-                    :aria-checked="fullscreenBackgroundStyle === option.value"
-                    @click.stop="fullscreenBackgroundStyle = option.value"
-                  >
-                    <span class="flex-1">{{ option.label }}</span>
-                    <LucideCheck v-if="fullscreenBackgroundStyle === option.value" class="size-4 shrink-0 text-blue-400" />
-                  </button>
-                </div>
-                <div class="my-1 border-t border-white/15" />
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="immersiveModeEnabled"
-                  @click="player.setImmersiveModeEnabled(!immersiveModeEnabled)"
-                >
-                  <LucideFocus class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('Settings.immersive_mode') }}</span>
-                  <LucideCheck v-if="immersiveModeEnabled" class="size-4 text-blue-400" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showTranslation" :disabled="!hasTranslation"
-                  :title="!hasTranslation ? t('PlayerFullscreen.no_translated_lyrics_for_this_song') : undefined"
-                  @click="player.toggleTranslation()"
-                >
-                  <LucideLanguages class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.translated_lyrics') }}</span>
-                  <LucideCheck v-if="showTranslation" class="size-4" :class="hasTranslation ? 'text-blue-400' : 'text-white/40'" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showSpectrum" :disabled="!enableAudioContext"
-                  :title="!enableAudioContext ? t('PlayerFullscreen.enable_audio_visualization_in_settings_first') : undefined"
-                  @click="player.toggleSpectrum()"
-                >
-                  <LucideAudioLines class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.spectrum_visualization') }}</span>
-                  <LucideCheck v-if="showSpectrum" class="size-4" :class="enableAudioContext ? 'text-blue-400' : 'text-white/40'" />
-                </button>
-              </div>
-            </Transition>
-          </div>
+          <button
+            ref="playerMenuTriggerRef"
+            type="button"
+            class="size-11 inline-flex items-center justify-center text-white/80 hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            :class="{ 'bg-white/10': showPlayerMenu }"
+            :aria-label="t('PlayerFullscreen.player_menu')"
+            aria-haspopup="dialog"
+            :aria-expanded="showPlayerMenu"
+            :aria-controls="showPlayerMenu ? playerMenuId : undefined"
+            @touchstart.stop
+            @click="openPlayerMenu"
+            @keydown.down.prevent="openPlayerMenu"
+          >
+            <LucideEllipsis class="size-5" />
+          </button>
         </template>
       </PlayerFullscreenMobile>
 
@@ -794,6 +781,162 @@ function onHeaderTouchEnd(cancelled = false) {
       <div v-if="isMobileViewport && showSpectrum && enableAudioContext" class="absolute inset-x-0 bottom-0 pointer-events-none" :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30%' }">
         <PlayerSpectrum :active="isPlaying" />
       </div>
+
+      <Transition name="player-panel">
+        <div
+          v-if="isMobileViewport && showPlayerMenu"
+          class="player-sheet player-settings-sheet absolute inset-0 z-30 flex text-white"
+          @click.self="closePlayerMenu()"
+        >
+          <div
+            :id="playerMenuId"
+            ref="playerMenuRef"
+            role="dialog"
+            :aria-modal="!showAudioQuality"
+            :aria-label="t('PlayerFullscreen.player_menu')"
+            :inert="showAudioQuality"
+            class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl backdrop-blur-xl"
+            @keydown.esc.stop.prevent="closePlayerMenu()"
+            @keydown.tab="onPlayerMenuTab"
+          >
+            <div class="player-sheet-header flex shrink-0 items-center gap-3 border-b border-white/10 p-4" v-on="playerMenuDrag">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left hover:bg-white/5 active:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                @click="toSong"
+              >
+                <LazyImg class="size-14 rounded-lg" :src="menuCoverUrl" alt="" />
+                <span class="min-w-0 flex-1">
+                  <span class="line-clamp-2 text-base font-semibold" :title="currentSong.songName">
+                    {{ currentSong.songName }}
+                  </span>
+                  <span v-if="currentSong.songDescription" class="line-clamp-2 mt-1 text-sm text-white/60">
+                    {{ currentSong.songDescription }}
+                  </span>
+                </span>
+              </button>
+              <AppButton icon-only size="sm" variant="dark" :aria-label="t('AppDialog.close_dialog')" @click="closePlayerMenu()">
+                <LucideX class="size-5" />
+              </AppButton>
+            </div>
+            <div class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
+              <button type="button" class="player-menu-item" @click="closePlayerMenu(false); toAlbum()">
+                <LucideDisc class="size-5 shrink-0" />
+                <span class="flex-1 min-w-0">
+                  <span class="block text-xs text-white/60">{{ t('Music.album') }}</span>
+                  <span class="block truncate">{{ currentSong.albumName }}</span>
+                </span>
+                <LucideChevronRight class="size-4 shrink-0 text-white/60" />
+              </button>
+              <div class="my-1 border-t border-white/15" />
+              <button
+                ref="audioQualityTrigger"
+                type="button"
+                class="player-menu-item"
+                aria-haspopup="dialog"
+                :aria-controls="showAudioQuality ? audioQualityId : undefined"
+                :aria-expanded="showAudioQuality"
+                @click="openAudioQuality"
+              >
+                <LucideSlidersHorizontal class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('Settings.audio_quality') }}</span>
+                <span class="text-white/60">{{ getQualityLabel(player.quality) }}</span>
+                <LucideChevronRight class="size-4 shrink-0 text-white/60" />
+              </button>
+              <div v-if="!isIOS()" class="flex items-center gap-3 px-3 py-3">
+                <LucideVolume2 class="size-4 shrink-0" aria-hidden="true" />
+                <input type="range" min="0" max="1" step="0.01" :value="player.volume" :aria-label="t('PlayerFullscreen.volume')" class="min-w-0 w-full accent-white" @input="player.setVolume(Number(($event.target as HTMLInputElement).value))">
+              </div>
+              <button type="button" class="player-menu-item" @click="openMobileCoverMenu()">
+                <LucideImage class="size-4 shrink-0" />{{ t('PlayerFullscreen.cover_settings') }}
+              </button>
+              <button type="button" class="player-menu-item" :disabled="!isPageFullscreenSupported" @click="togglePageFullscreen(); closePlayerMenu()">
+                <LucideMaximize class="size-4 shrink-0" />{{ isPageFullscreen ? t('PlayerFullscreen.exit_fullscreen') : t('PlayerFullscreen.enter_fullscreen') }}
+              </button>
+              <div class="my-1 border-t border-white/15" />
+              <div role="group" :aria-label="t('Settings.fullscreen_player_background')">
+                <div class="px-3 py-2 text-xs text-white/60" aria-hidden="true">
+                  {{ t('Settings.fullscreen_player_background') }}
+                </div>
+                <button
+                  v-for="option in fullscreenBackgroundOptions" :key="option.value"
+                  type="button" class="player-menu-item"
+                  :aria-pressed="fullscreenBackgroundStyle === option.value"
+                  @click="fullscreenBackgroundStyle = option.value"
+                >
+                  <span class="flex-1">{{ option.label }}</span>
+                  <LucideCheck v-if="fullscreenBackgroundStyle === option.value" class="size-4 shrink-0 text-blue-400" />
+                </button>
+              </div>
+              <div class="my-1 border-t border-white/15" />
+              <button
+                type="button" class="player-menu-item"
+                :aria-pressed="immersiveModeEnabled"
+                @click="player.setImmersiveModeEnabled(!immersiveModeEnabled); closePlayerMenu()"
+              >
+                <LucideFocus class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('Settings.immersive_mode') }}</span>
+                <LucideCheck v-if="immersiveModeEnabled" class="size-4 text-blue-400" />
+              </button>
+              <button
+                type="button" class="player-menu-item"
+                :aria-pressed="showTranslation" :disabled="!hasTranslation"
+                :title="!hasTranslation ? t('PlayerFullscreen.no_translated_lyrics_for_this_song') : undefined"
+                @click="player.toggleTranslation(); closePlayerMenu()"
+              >
+                <LucideLanguages class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('PlayerFullscreen.translated_lyrics') }}</span>
+                <LucideCheck v-if="showTranslation" class="size-4" :class="hasTranslation ? 'text-blue-400' : 'text-white/40'" />
+              </button>
+              <button
+                type="button" class="player-menu-item"
+                :aria-pressed="showSpectrum" :disabled="!enableAudioContext"
+                :title="!enableAudioContext ? t('PlayerFullscreen.enable_audio_visualization_in_settings_first') : undefined"
+                @click="player.toggleSpectrum(); closePlayerMenu()"
+              >
+                <LucideAudioLines class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('PlayerFullscreen.spectrum_visualization') }}</span>
+                <LucideCheck v-if="showSpectrum" class="size-4" :class="enableAudioContext ? 'text-blue-400' : 'text-white/40'" />
+              </button>
+            </div>
+          </div>
+          <Transition name="player-panel">
+            <div v-if="showAudioQuality" class="player-sheet audio-quality-sheet absolute inset-0 flex" @click.self="closeAudioQuality">
+              <div
+                :id="audioQualityId"
+                ref="audioQualityPanel"
+                role="dialog"
+                aria-modal="true"
+                :aria-label="t('Settings.audio_quality')"
+                class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl backdrop-blur-xl"
+                @keydown.esc.stop.prevent="closeAudioQuality"
+                @keydown.tab="onPlayerMenuTab"
+              >
+                <div class="player-sheet-header flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2" v-on="audioQualityDrag">
+                  <AppButton icon-only size="sm" variant="dark" :aria-label="t('Header.go_back')" @click="closeAudioQuality">
+                    <LucideChevronLeft class="size-5" />
+                  </AppButton>
+                  <h2 class="font-semibold">
+                    {{ t('Settings.audio_quality') }}
+                  </h2>
+                </div>
+                <div class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
+                  <button
+                    v-for="option in audioQualityOptions" :key="option.value"
+                    type="button" class="player-menu-item"
+                    :aria-pressed="player.quality === option.value"
+                    :disabled="!player.availableQualities.has(option.value)"
+                    @click="player.switchQuality(option.value); closeAudioQuality()"
+                  >
+                    <span class="flex-1">{{ option.label }}</span>
+                    <LucideCheck v-if="player.quality === option.value" class="size-4 text-blue-400" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </Transition>
+        </div>
+      </Transition>
 
       <Transition name="player-menu">
         <div
@@ -1026,7 +1169,16 @@ function onHeaderTouchEnd(cancelled = false) {
   transform: translateY(100%);
   opacity: 0;
 }
+.player-settings-sheet.player-panel-leave-active,
+.audio-quality-sheet.player-panel-leave-active {
+  pointer-events: none;
+}
+
 @media (max-width: 767px) {
+  .player-settings-sheet > .audio-quality-sheet > .player-sheet-panel {
+    height: auto;
+  }
+
   .player-menu-item { min-height: 44px; }
 }
 
@@ -1036,3 +1188,5 @@ function onHeaderTouchEnd(cancelled = false) {
   .fullscreen-player-leave-active { transition: opacity 0.01ms; }
 }
 </style>
+
+<style scoped src="./player-bottom-sheet.css"></style>
