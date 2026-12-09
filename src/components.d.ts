@@ -111,6 +111,7 @@ declare module 'vue' {
     LucideMinus: typeof import('@lucide/vue')['Minus']
     LucideMoon: typeof import('@lucide/vue')['Moon']
     LucideMusic: typeof import('@lucide/vue')['Music']
+    LucidePalette: typeof import('@lucide/vue')['Palette']
     LucidePause: typeof import('@lucide/vue')['Pause']
     LucidePencil: typeof import('@lucide/vue')['Pencil']
     LucidePenLine: typeof import('@lucide/vue')['PenLine']

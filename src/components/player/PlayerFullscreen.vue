@@ -36,6 +36,7 @@ const {
 } = storeToRefs(player)
 
 const isRoundCover = computed(() => fullscreenCoverShape.value === 'circle')
+const backgroundStyleLabel = computed(() => fullscreenBackgroundOptions.find(option => option.value === fullscreenBackgroundStyle.value)?.label)
 const showSleepTimer = ref(false)
 const sleepTimerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.sleepTimerNow))
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
@@ -46,11 +47,18 @@ const playerMenuRef = ref<HTMLElement | null>(null)
 const playerMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const playerMenuId = useId()
 const playerMenuDrag = usePlayerSheetDrag(playerMenuRef, showPlayerMenu, isMobileViewport, closePlayerMenu)
-const showAudioQuality = ref(false)
-const audioQualityPanel = useTemplateRef<HTMLElement>('audioQualityPanel')
-const audioQualityTrigger = useTemplateRef<HTMLButtonElement>('audioQualityTrigger')
-const audioQualityId = useId()
-const audioQualityDrag = usePlayerSheetDrag(audioQualityPanel, showAudioQuality, isMobileViewport, closeAudioQuality)
+const playerSubmenuTitles = {
+  audioQuality: 'Settings.audio_quality',
+  coverSettings: 'PlayerFullscreen.cover_settings',
+  backgroundStyle: 'Settings.fullscreen_player_background',
+} as const
+const playerSubmenu = ref<keyof typeof playerSubmenuTitles | null>(null)
+const showPlayerSubmenu = computed(() => playerSubmenu.value !== null)
+const playerSubmenuTitle = computed(() => playerSubmenu.value ? t(playerSubmenuTitles[playerSubmenu.value]) : '')
+const playerSubmenuPanel = useTemplateRef<HTMLElement>('playerSubmenuPanel')
+const playerSubmenuId = useId()
+const playerSubmenuDrag = usePlayerSheetDrag(playerSubmenuPanel, showPlayerSubmenu, isMobileViewport, closePlayerSubmenu)
+let playerSubmenuTrigger: HTMLButtonElement | null = null
 const headerStartRef = ref<HTMLElement | null>(null)
 const headerEndRef = ref<HTMLElement | null>(null)
 const { width: headerStartWidth } = useElementSize(headerStartRef)
@@ -63,7 +71,8 @@ const headerColumns = computed(() => {
 function closePlayerMenu(restoreFocus = isMobileViewport.value) {
   const wasOpen = showPlayerMenu.value
   showPlayerMenu.value = false
-  showAudioQuality.value = false
+  playerSubmenu.value = null
+  playerSubmenuTrigger = null
   if (restoreFocus && wasOpen) {
     nextTick(() => {
       if (!showPlayerMenu.value)
@@ -87,22 +96,25 @@ function togglePlayerMenu() {
     openPlayerMenu()
 }
 
-async function openAudioQuality() {
-  showAudioQuality.value = true
+async function openPlayerSubmenu(submenu: keyof typeof playerSubmenuTitles, event: MouseEvent) {
+  playerSubmenuTrigger = event.currentTarget as HTMLButtonElement
+  playerSubmenu.value = submenu
   await nextTick()
-  if (showAudioQuality.value) {
-    const panel = audioQualityPanel.value
+  if (playerSubmenu.value === submenu) {
+    const panel = playerSubmenuPanel.value
     const selection = panel?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:not(:disabled)')
     const target = selection ?? panel?.querySelector('button')
     target?.focus({ preventScroll: true })
   }
 }
 
-async function closeAudioQuality() {
-  showAudioQuality.value = false
+async function closePlayerSubmenu() {
+  const trigger = playerSubmenuTrigger
+  playerSubmenuTrigger = null
+  playerSubmenu.value = null
   await nextTick()
-  if (showPlayerMenu.value && !showAudioQuality.value)
-    audioQualityTrigger.value?.focus({ preventScroll: true })
+  if (showPlayerMenu.value && !showPlayerSubmenu.value)
+    trigger?.focus({ preventScroll: true })
 }
 
 function onPlayerMenuTab(event: KeyboardEvent) {
@@ -139,10 +151,6 @@ function openCoverMenu(x: number, y: number) {
     y: Math.max(margin, Math.min(y, window.innerHeight - menuHeight - margin)),
   }
   nextTick(() => coverMenuRef.value?.querySelector<HTMLButtonElement>('button')?.focus())
-}
-
-function openMobileCoverMenu() {
-  openCoverMenu(window.innerWidth - 224, window.innerHeight - 300)
 }
 
 function cancelCoverPress() {
@@ -792,9 +800,9 @@ function onHeaderTouchEnd(cancelled = false) {
             :id="playerMenuId"
             ref="playerMenuRef"
             role="dialog"
-            :aria-modal="!showAudioQuality"
+            :aria-modal="!showPlayerSubmenu"
             :aria-label="t('PlayerFullscreen.player_menu')"
-            :inert="showAudioQuality"
+            :inert="showPlayerSubmenu"
             class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl backdrop-blur-xl"
             @keydown.esc.stop.prevent="closePlayerMenu()"
             @keydown.tab="onPlayerMenuTab"
@@ -829,45 +837,51 @@ function onHeaderTouchEnd(cancelled = false) {
                 <LucideChevronRight class="size-4 shrink-0 text-white/60" />
               </button>
               <div class="my-1 border-t border-white/15" />
+              <div v-if="!isIOS()" class="flex items-center gap-3 px-3 py-3">
+                <LucideVolume2 class="size-4 shrink-0" aria-hidden="true" />
+                <input type="range" min="0" max="1" step="0.01" :value="player.volume" :aria-label="t('PlayerFullscreen.volume')" class="min-w-0 w-full accent-white" @input="player.setVolume(Number(($event.target as HTMLInputElement).value))">
+              </div>
               <button
-                ref="audioQualityTrigger"
                 type="button"
                 class="player-menu-item"
                 aria-haspopup="dialog"
-                :aria-controls="showAudioQuality ? audioQualityId : undefined"
-                :aria-expanded="showAudioQuality"
-                @click="openAudioQuality"
+                :aria-controls="playerSubmenu === 'audioQuality' ? playerSubmenuId : undefined"
+                :aria-expanded="playerSubmenu === 'audioQuality'"
+                @click="openPlayerSubmenu('audioQuality', $event)"
               >
                 <LucideSlidersHorizontal class="size-4 shrink-0" />
                 <span class="flex-1">{{ t('Settings.audio_quality') }}</span>
                 <span class="text-white/60">{{ getQualityLabel(player.quality) }}</span>
                 <LucideChevronRight class="size-4 shrink-0 text-white/60" />
               </button>
-              <div v-if="!isIOS()" class="flex items-center gap-3 px-3 py-3">
-                <LucideVolume2 class="size-4 shrink-0" aria-hidden="true" />
-                <input type="range" min="0" max="1" step="0.01" :value="player.volume" :aria-label="t('PlayerFullscreen.volume')" class="min-w-0 w-full accent-white" @input="player.setVolume(Number(($event.target as HTMLInputElement).value))">
-              </div>
-              <button type="button" class="player-menu-item" @click="openMobileCoverMenu()">
-                <LucideImage class="size-4 shrink-0" />{{ t('PlayerFullscreen.cover_settings') }}
+              <button
+                type="button"
+                class="player-menu-item"
+                aria-haspopup="dialog"
+                :aria-controls="playerSubmenu === 'coverSettings' ? playerSubmenuId : undefined"
+                :aria-expanded="playerSubmenu === 'coverSettings'"
+                @click="openPlayerSubmenu('coverSettings', $event)"
+              >
+                <LucideImage class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('PlayerFullscreen.cover_settings') }}</span>
+                <LucideChevronRight class="size-4 shrink-0 text-white/60" />
+              </button>
+              <button
+                type="button"
+                class="player-menu-item"
+                aria-haspopup="dialog"
+                :aria-controls="playerSubmenu === 'backgroundStyle' ? playerSubmenuId : undefined"
+                :aria-expanded="playerSubmenu === 'backgroundStyle'"
+                @click="openPlayerSubmenu('backgroundStyle', $event)"
+              >
+                <LucidePalette class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('Settings.fullscreen_player_background') }}</span>
+                <span class="text-right text-white/60">{{ backgroundStyleLabel }}</span>
+                <LucideChevronRight class="size-4 shrink-0 text-white/60" />
               </button>
               <button type="button" class="player-menu-item" :disabled="!isPageFullscreenSupported" @click="togglePageFullscreen(); closePlayerMenu()">
                 <LucideMaximize class="size-4 shrink-0" />{{ isPageFullscreen ? t('PlayerFullscreen.exit_fullscreen') : t('PlayerFullscreen.enter_fullscreen') }}
               </button>
-              <div class="my-1 border-t border-white/15" />
-              <div role="group" :aria-label="t('Settings.fullscreen_player_background')">
-                <div class="px-3 py-2 text-xs text-white/60" aria-hidden="true">
-                  {{ t('Settings.fullscreen_player_background') }}
-                </div>
-                <button
-                  v-for="option in fullscreenBackgroundOptions" :key="option.value"
-                  type="button" class="player-menu-item"
-                  :aria-pressed="fullscreenBackgroundStyle === option.value"
-                  @click="fullscreenBackgroundStyle = option.value"
-                >
-                  <span class="flex-1">{{ option.label }}</span>
-                  <LucideCheck v-if="fullscreenBackgroundStyle === option.value" class="size-4 shrink-0 text-blue-400" />
-                </button>
-              </div>
               <div class="my-1 border-t border-white/15" />
               <button
                 type="button" class="player-menu-item"
@@ -901,35 +915,79 @@ function onHeaderTouchEnd(cancelled = false) {
             </div>
           </div>
           <Transition name="player-panel">
-            <div v-if="showAudioQuality" class="player-sheet audio-quality-sheet absolute inset-0 flex" @click.self="closeAudioQuality">
+            <div v-if="showPlayerSubmenu" class="player-sheet player-submenu-sheet absolute inset-0 flex" @click.self="closePlayerSubmenu">
               <div
-                :id="audioQualityId"
-                ref="audioQualityPanel"
+                :id="playerSubmenuId"
+                ref="playerSubmenuPanel"
                 role="dialog"
                 aria-modal="true"
-                :aria-label="t('Settings.audio_quality')"
+                :aria-label="playerSubmenuTitle"
                 class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl backdrop-blur-xl"
-                @keydown.esc.stop.prevent="closeAudioQuality"
+                @keydown.esc.stop.prevent="closePlayerSubmenu"
                 @keydown.tab="onPlayerMenuTab"
               >
-                <div class="player-sheet-header flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2" v-on="audioQualityDrag">
-                  <AppButton icon-only size="sm" variant="dark" :aria-label="t('Header.go_back')" @click="closeAudioQuality">
+                <div class="player-sheet-header flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2" v-on="playerSubmenuDrag">
+                  <AppButton icon-only size="sm" variant="dark" :aria-label="t('Header.go_back')" @click="closePlayerSubmenu">
                     <LucideChevronLeft class="size-5" />
                   </AppButton>
                   <h2 class="font-semibold">
-                    {{ t('Settings.audio_quality') }}
+                    {{ playerSubmenuTitle }}
                   </h2>
                 </div>
-                <div class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
+                <div v-if="playerSubmenu === 'audioQuality'" class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
                   <button
                     v-for="option in audioQualityOptions" :key="option.value"
                     type="button" class="player-menu-item"
                     :aria-pressed="player.quality === option.value"
                     :disabled="!player.availableQualities.has(option.value)"
-                    @click="player.switchQuality(option.value); closeAudioQuality()"
+                    @click="player.switchQuality(option.value); closePlayerSubmenu()"
                   >
                     <span class="flex-1">{{ option.label }}</span>
                     <LucideCheck v-if="player.quality === option.value" class="size-4 text-blue-400" />
+                  </button>
+                </div>
+                <div v-else-if="playerSubmenu === 'backgroundStyle'" class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
+                  <button
+                    v-for="option in fullscreenBackgroundOptions" :key="option.value"
+                    type="button" class="player-menu-item"
+                    :aria-pressed="fullscreenBackgroundStyle === option.value"
+                    @click="fullscreenBackgroundStyle = option.value"
+                  >
+                    <span class="flex-1">{{ option.label }}</span>
+                    <LucideCheck v-if="fullscreenBackgroundStyle === option.value" class="size-4 shrink-0 text-blue-400" />
+                  </button>
+                </div>
+                <div v-else class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
+                  <div role="group" :aria-label="t('PlayerFullscreen.cover_shape')">
+                    <div class="px-3 py-2 text-xs text-white/60" aria-hidden="true">
+                      {{ t('PlayerFullscreen.cover_shape') }}
+                    </div>
+                    <button
+                      v-for="shape in (['square', 'circle'] as const)" :key="shape"
+                      type="button" class="player-menu-item"
+                      :aria-pressed="fullscreenCoverShape === shape"
+                      @click="player.setFullscreenCoverShape(shape)"
+                    >
+                      <span class="flex-1">{{ t(shape === 'square' ? 'Settings.square' : 'Settings.circle') }}</span>
+                      <LucideCheck v-if="fullscreenCoverShape === shape" class="size-4 text-blue-400" />
+                    </button>
+                  </div>
+                  <div class="my-1 border-t border-white/15" />
+                  <button
+                    type="button" class="player-menu-item"
+                    :aria-pressed="fullscreenCoverRotation" :disabled="!isRoundCover"
+                    @click="fullscreenCoverRotation = !fullscreenCoverRotation"
+                  >
+                    <span class="flex-1">{{ t('Settings.rotate_cover_during_playback') }}</span>
+                    <LucideCheck v-if="fullscreenCoverRotation" class="size-4" :class="isRoundCover ? 'text-blue-400' : 'text-white/40'" />
+                  </button>
+                  <button
+                    type="button" class="player-menu-item"
+                    :aria-pressed="fullscreenCoverBorder" :disabled="!isRoundCover"
+                    @click="fullscreenCoverBorder = !fullscreenCoverBorder"
+                  >
+                    <span class="flex-1">{{ t('Settings.cover_border') }}</span>
+                    <LucideCheck v-if="fullscreenCoverBorder" class="size-4" :class="isRoundCover ? 'text-blue-400' : 'text-white/40'" />
                   </button>
                 </div>
               </div>
@@ -1170,12 +1228,12 @@ function onHeaderTouchEnd(cancelled = false) {
   opacity: 0;
 }
 .player-settings-sheet.player-panel-leave-active,
-.audio-quality-sheet.player-panel-leave-active {
+.player-submenu-sheet.player-panel-leave-active {
   pointer-events: none;
 }
 
 @media (max-width: 767px) {
-  .player-settings-sheet > .audio-quality-sheet > .player-sheet-panel {
+  .player-settings-sheet > .player-submenu-sheet > .player-sheet-panel {
     height: auto;
   }
 
