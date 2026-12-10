@@ -94,11 +94,8 @@ function clearAll() {
     >
       <div
         ref="queuePanel"
-        class="queue-panel player-sheet-panel w-full max-w-md h-full backdrop-blur-xl flex flex-col shadow-2xl border-l border-white/10"
-        :class="{
-          'bg-gray-900/95': !isFullscreen,
-          'bg-gray-900/20': isFullscreen,
-        }"
+        class="queue-panel player-sheet-panel w-full max-w-md h-full flex flex-col shadow-2xl border-l border-white/10"
+        :class="{ 'queue-panel-fullscreen': isFullscreen }"
         @click.stop
       >
         <div
@@ -221,6 +218,12 @@ function clearAll() {
 </template>
 
 <style scoped>
+@media (min-width: 768px) {
+  .queue-panel-fullscreen {
+    --player-panel-opacity: 20%;
+  }
+}
+
 @media (max-width: 767px) {
   .queue-panel > * {
     /* 只有抽屉面板读取位移，避免每次下拉都重新计算歌曲行的样式。 */
@@ -247,4 +250,4 @@ function clearAll() {
 }
 </style>
 
-<style scoped src="./player-bottom-sheet.css"></style>
+<style scoped src="./player-panels.css"></style>

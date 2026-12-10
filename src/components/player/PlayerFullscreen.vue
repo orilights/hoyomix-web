@@ -891,7 +891,7 @@ function onHeaderTouchEnd(cancelled = false) {
             :aria-modal="!showPlayerSubmenu"
             :aria-label="t('PlayerFullscreen.player_menu')"
             :inert="showPlayerSubmenu"
-            class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl backdrop-blur-xl"
+            class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl"
             @keydown.esc.stop.prevent="closePlayerMenu()"
             @keydown.tab="onPlayerMenuTab"
           >
@@ -1010,7 +1010,7 @@ function onHeaderTouchEnd(cancelled = false) {
                 role="dialog"
                 aria-modal="true"
                 :aria-label="playerSubmenuTitle"
-                class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl backdrop-blur-xl"
+                class="player-sheet-panel flex min-h-0 flex-col border-t border-white/10 shadow-2xl"
                 @keydown.esc.stop.prevent="closePlayerSubmenu"
                 @keydown.tab="onPlayerMenuTab"
               >
@@ -1078,11 +1078,9 @@ function onHeaderTouchEnd(cancelled = false) {
   max-width: calc(100vw - 16px);
   border-radius: 12px;
   border: 1px solid rgb(255 255 255 / 20%);
-  background: rgb(17 24 39 / 95%);
   padding: 6px;
   color: white;
   box-shadow: 0 20px 25px -5px rgb(0 0 0 / 10%), 0 8px 10px -6px rgb(0 0 0 / 10%);
-  backdrop-filter: blur(12px);
 }
 
 .desktop-player-menu {
@@ -1295,4 +1293,4 @@ function onHeaderTouchEnd(cancelled = false) {
 }
 </style>
 
-<style scoped src="./player-bottom-sheet.css"></style>
+<style scoped src="./player-panels.css"></style>
