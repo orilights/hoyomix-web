@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
           @click="selectOption(option)"
         >
           {{ option.label }}
-          <span v-if="option.desc" class="text-xs text-gray-500 dark:text-gray-400">{{ option.desc }}</span>
+          <span v-if="option.desc" class="text-xs" :class="dark ? 'opacity-75' : 'text-gray-500 dark:text-gray-400'">{{ option.desc }}</span>
         </div>
       </div>
     </Transition>

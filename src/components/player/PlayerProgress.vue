@@ -7,6 +7,7 @@ const props = withDefaults(defineProps<{
   duration: number
   bufferedEnd: number
   touchFriendly?: boolean
+  light?: boolean
 }>(), {
   touchFriendly: false,
 })
@@ -183,22 +184,25 @@ function onKeyDown(event: KeyboardEvent) {
     @touchcancel="isDragging = false; dragTime = -1"
   >
     <div
-      class="absolute inset-0 overflow-hidden rounded-full bg-white/10"
+      class="absolute inset-0 overflow-hidden rounded-full"
+      :class="light ? 'bg-gray-900/15' : 'bg-white/10'"
     >
       <div
-        class="absolute inset-y-0 left-0 rounded-full bg-white/10 transition-[width] duration-300"
+        class="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300"
+        :class="light ? 'bg-gray-900/20' : 'bg-white/10'"
         :style="{ width: `${bufferedPercent}%` }"
       />
       <div
-        class="absolute inset-y-0 left-0 rounded-full bg-white/80"
+        class="absolute inset-y-0 left-0 rounded-full"
+        :class="light ? 'bg-blue-600' : 'bg-white/80'"
         :style="{ width: `${displayPercent}%` }"
       />
     </div>
 
     <div
       v-if="hasDuration"
-      class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 size-3 bg-white rounded-full shadow opacity-0 group-hover:opacity-100 transition-opacity z-100"
-      :class="{ '!opacity-100': isDragging }"
+      class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 size-3 rounded-full shadow opacity-0 group-hover:opacity-100 transition-opacity z-100"
+      :class="[light ? 'bg-blue-600' : 'bg-white', { '!opacity-100': isDragging }]"
       :style="{ left: `${displayPercent}%` }"
     />
 

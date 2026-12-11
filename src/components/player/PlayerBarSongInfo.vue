@@ -7,6 +7,7 @@ import { getCoverUrl } from '@/utils'
 const props = defineProps<{
   song: PlaylistItem | null
   lyric?: { key: string, text: string } | null
+  light?: boolean
   mobile?: boolean
   disabled?: boolean
 }>()
@@ -66,10 +67,10 @@ function toAlbum() {
       </div>
     </Transition>
     <div v-if="song" class="min-w-0">
-      <div class="text-white text-sm truncate cursor-pointer" :title="song.songName" @click="toSong">
+      <div class="text-sm truncate cursor-pointer" :class="light ? 'text-gray-900' : 'text-white'" :title="song.songName" @click="toSong">
         {{ song.songName }}
       </div>
-      <div class="relative h-4 overflow-hidden text-white/50 text-xs mt-1 cursor-pointer" :title="lyric?.text ?? song.albumName" @click="toAlbum">
+      <div class="relative h-4 overflow-hidden text-xs mt-1 cursor-pointer" :class="light ? 'text-gray-600' : 'text-white/50'" :title="lyric?.text ?? song.albumName" @click="toAlbum">
         <Transition name="bar-lyric">
           <div :key="lyric?.key ?? `album:${song.songId}`" class="truncate leading-4">
             {{ lyric?.text ?? song.albumName }}

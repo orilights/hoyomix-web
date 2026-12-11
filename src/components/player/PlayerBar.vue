@@ -5,6 +5,7 @@ import { usePlayerLyrics } from '@/composables/usePlayerLyrics'
 import { audioQualityOptions, getQualityLabel } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
+import { useThemeStore } from '@/store/theme'
 import { isIOS } from '@/utils'
 
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
@@ -26,6 +27,10 @@ const {
   showPlaylist,
   availableQualities,
 } = storeToRefs(player)
+
+const theme = useThemeStore()
+const light = computed(() => !isFullscreen.value && !theme.isDark)
+const buttonVariant = computed(() => light.value ? 'ghost' : 'dark')
 
 const { parsedLyrics, hasTimestamp, currentLineIndex } = usePlayerLyrics({
   lyricData,
@@ -201,11 +206,10 @@ onMounted(() => {
       class="fixed bottom-0 left-0 right-0 z-60"
     >
       <div
-        class="backdrop-blur-xl border-t border-white/10 transition-colors"
-        :class="{
-          'bg-gray-900/95': !isFullscreen,
-          'bg-gray-900/20': isFullscreen,
-        }"
+        class="backdrop-blur-xl border-t transition-colors"
+        :class="light
+          ? 'bg-slate-50/90 border-slate-200/80'
+          : [isFullscreen ? 'bg-gray-900/20' : 'bg-gray-900/95', 'border-white/10']"
       >
         <div
           class="h-[72px] relative"
@@ -223,7 +227,7 @@ onMounted(() => {
               transition: swipeTransition ? 'transform 0.3s ease' : undefined,
             }"
           >
-            <PlayerBarSongInfo :song="prevSong" />
+            <PlayerBarSongInfo :song="prevSong" :light="light" />
           </div>
 
           <div
@@ -234,7 +238,7 @@ onMounted(() => {
               transition: swipeTransition ? 'transform 0.3s ease' : undefined,
             }"
           >
-            <PlayerBarSongInfo :song="nextSong" />
+            <PlayerBarSongInfo :song="nextSong" :light="light" />
           </div>
 
           <div
@@ -247,13 +251,14 @@ onMounted(() => {
             <PlayerBarSongInfo
               :song="currentSong"
               :lyric="currentLyric"
+              :light="light"
               :mobile="isMobileViewport"
               :disabled="swipeActive"
               :class="{ 'min-w-0 flex-1 md:flex-none md:max-w-[240px] md:w-[240px] xl:flex-1 xl:max-w-none xl:w-auto': !swipeActive }"
             />
 
             <div v-if="!isMobileViewport" class="flex-1 shrink-0 xl:flex-none xl:w-[600px]">
-              <PlayerControl />
+              <PlayerControl :light="light" />
             </div>
 
             <Transition name="fade">
@@ -265,9 +270,9 @@ onMounted(() => {
                   <Tooltip :content="t('Settings.audio_quality')" placement="top" align="center">
                     <button
                       class="text-xs font-bold px-2 py-1 rounded border cursor-pointer transition-colors"
-                      :class="quality === 9
-                        ? 'text-amber-400 border-amber-400/50 hover:bg-amber-400/10'
-                        : 'text-white/60 border-white/30 hover:bg-white/10'"
+                      :class="light
+                        ? (quality === 9 ? 'text-amber-800 border-amber-600/50 hover:bg-amber-100' : 'text-gray-700 border-gray-400/60 hover:bg-gray-500/10')
+                        : (quality === 9 ? 'text-amber-400 border-amber-400/50 hover:bg-amber-400/10' : 'text-white/60 border-white/30 hover:bg-white/10')"
                     >
                       {{ qualityLabel }}
                     </button>
@@ -279,13 +284,13 @@ onMounted(() => {
                   type="song"
                   :song-id="currentSong.songId"
                   size="md"
-                  dark
+                  :dark="!light"
                 />
 
                 <Tooltip :content="playModeTip" placement="top" align="center">
                   <AppButton
                     icon-only
-                    variant="dark"
+                    :variant="buttonVariant"
                     :title="playModeTip"
                     :aria-label="playModeTip"
                     @click="player.togglePlayMode()"
@@ -300,7 +305,7 @@ onMounted(() => {
                 <div v-if="!isMobileViewport && !isIOS()" class="relative" @wheel.prevent="onVolumeWheel">
                   <AppButton
                     icon-only
-                    variant="dark"
+                    :variant="buttonVariant"
                     :aria-label="volume > 0 ? t('PlayerBar.mute') : t('PlayerBar.unmute')"
                     @click="toggleMute"
                     @mouseenter="showVolumeSlider = true"
@@ -334,12 +339,12 @@ onMounted(() => {
                 <Tooltip :content="t('PlayerBar.queue')" placement="top" align="center">
                   <AppButton
                     icon-only
-                    variant="dark"
+                    :variant="buttonVariant"
                     :aria-label="t('PlayerBar.queue')"
-                    :class="{ 'text-blue-400': showPlaylist, 'text-white/60 hover:text-white': !showPlaylist }"
+                    :aria-pressed="showPlaylist"
                     @click="showPlaylist = !showPlaylist"
                   >
-                    <LucideListVideo class="size-4" />
+                    <LucideListVideo class="size-4" :class="showPlaylist ? (light ? 'text-blue-600' : 'text-blue-400') : undefined" />
                   </AppButton>
                 </Tooltip>
               </div>
@@ -358,6 +363,7 @@ onMounted(() => {
   appearance: slider-vertical;
   width: 4px;
   height: 100%;
+  color-scheme: dark;
   accent-color: white;
 }
 
