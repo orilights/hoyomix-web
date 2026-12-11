@@ -14,7 +14,7 @@ const props = defineProps<{
   currentLineIndex: number
   showTranslation: boolean
   controlsOnScrollOnly?: boolean
-  fontViewportHeight?: number
+  alignmentViewport?: HTMLElement | null
   wordLyricAuthors?: string[]
 }>()
 
@@ -66,10 +66,23 @@ const scrollLineIndex = computed(() => wordMode.value
 const { reducedMotion } = useWordLyricAnimation(lyricContainer, wordMode)
 const lyricLines = useTemplateRef<HTMLElement>('lyricLines')
 
-// 移动端字号以常态视口为准，透视仍使用实际可视高度。
+// 移动端使用常态歌词区的字号和中线，实际滚动区覆盖沉浸态的最大范围。
+const alignmentHeight = ref(0)
 const viewportHeight = ref(0)
+let alignmentCenter = 0
+
+function measureViewport() {
+  const container = lyricContainer.value
+  if (!container)
+    return
+  const alignment = props.alignmentViewport ?? container
+  viewportHeight.value = container.clientHeight
+  alignmentHeight.value = alignment.clientHeight
+  alignmentCenter = alignment.getBoundingClientRect().top - container.getBoundingClientRect().top + alignmentHeight.value / 2
+}
+
 const autoFontSize = computed(() => {
-  const height = props.fontViewportHeight ?? viewportHeight.value
+  const height = alignmentHeight.value
   if (!height)
     return lyricsFontSize.value
   return Math.round(lyricsFontSize.value * Math.min(1.6, Math.max(0.85, height / 760)) * 10) / 10
@@ -98,17 +111,17 @@ function applyPerspective() {
   if (!height || !perspectiveEnabled.value)
     return
 
-  const viewCenter = (lyricContainer.value?.scrollTop ?? 0) + height / 2
+  const viewCenter = (lyricContainer.value?.scrollTop ?? 0) + alignmentCenter
   // 抛物线在视口边缘正好收敛到 EDGE_SCALE，只需写入视口内的行。
-  const range = height / 2
   for (let i = 0; i < flowElements.length; i++) {
     const center = flowCenters[i]
     if (center === undefined || center < 0)
       continue
     const distance = center - viewCenter
-    if (Math.abs(distance) > range)
+    const range = distance < 0 ? alignmentCenter : height - alignmentCenter
+    if (range <= 0 || Math.abs(distance) > range)
       continue
-    const { scale, offset } = project(distance, height)
+    const { scale, offset } = project(distance, range * 2)
     flowElements[i].style.setProperty('--lyric-projection', `translateY(${offset.toFixed(1)}px) scale(${scale.toFixed(3)})`)
   }
 }
@@ -133,8 +146,8 @@ const SCROLL_FALLBACK_DURATION = 5000
 const SCROLL_DURATION = 600
 let cancelScrollAnimation: (() => void) | undefined
 
-useResizeObserver(lyricContainer, () => {
-  viewportHeight.value = lyricContainer.value?.clientHeight ?? 0
+useResizeObserver(() => [lyricContainer.value, props.alignmentViewport], () => {
+  measureViewport()
   // 宽度变化会改变换行与行高，内容高度随之变化，原有 scrollTop 会让当前行偏离中线；
   // 因此任何尺寸变化后都要在新布局上重测、重新居中，再应用投影。
   void nextTick(() => {
@@ -208,8 +221,7 @@ function scrollToCurrentLine(smooth = true) {
     const currentEl = lyricLines.value?.children[scrollLineIndex.value] as HTMLElement | undefined
     if (currentEl && parsedLyrics.value[scrollLineIndex.value]?.text) {
       clearTimeout(scrollFallbackTimer)
-      const viewHeight = lyricContainer.value.clientHeight
-      const targetTop = currentEl.offsetTop - viewHeight / 2 + currentEl.clientHeight / 2
+      const targetTop = currentEl.offsetTop - alignmentCenter + currentEl.clientHeight / 2
       if (smooth && reducedMotion.value !== 'reduce') {
         cancelScrollAnimation = animateWordLyricScroll(lyricContainer.value, targetTop, SCROLL_DURATION)
         return
@@ -254,6 +266,7 @@ defineExpose({
 })
 
 onMounted(() => {
+  measureViewport()
   scrollToCurrentLine(false)
 })
 
@@ -288,10 +301,10 @@ onUnmounted(() => {
       @touchend.passive="onTouchEnd"
       @touchcancel.passive="onTouchEnd"
     >
-      <div v-if="parsedLyrics.length === 0" class="text-white/50 text-center">
+      <div v-if="parsedLyrics.length === 0" class="lyrics-empty text-white/50 text-center">
         {{ t('PlayerFullscreen.no_lyrics') }}
       </div>
-      <div v-else ref="lyricLines" :class="{ 'py-[50vh]': hasTimestamp, 'py-[20vh]': !hasTimestamp }">
+      <div v-else ref="lyricLines" :class="hasTimestamp ? 'py-[50vh]' : 'lyrics-untimed'">
         <div v-if="!hasTimestamp" class="text-white/80 px-4 py-2">
           {{ t('PlayerFullscreen.these_lyrics_do_not_support_scrolling') }}
         </div>
@@ -346,7 +359,7 @@ onUnmounted(() => {
     <Transition name="fade">
       <div
         v-show="userScrolling || (isHovering && !controlsOnScrollOnly)"
-        class="absolute right-2 bottom-4 flex flex-col gap-1 z-10"
+        class="lyrics-tools absolute right-2 flex flex-col gap-1 z-10"
       >
         <Tooltip
           placement="left"
@@ -474,6 +487,33 @@ onUnmounted(() => {
     black 80%,
     transparent 100%
   );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 var(--lyric-clip-top, 0px);
+  mask-position: 0 var(--lyric-clip-top, 0px);
+  -webkit-mask-size: 100% calc(100% - var(--lyric-clip-top, 0px) - var(--lyric-clip-bottom, 0px));
+  mask-size: 100% calc(100% - var(--lyric-clip-top, 0px) - var(--lyric-clip-bottom, 0px));
+  transition: -webkit-mask-position 300ms ease, -webkit-mask-size 300ms ease,
+    mask-position 300ms ease, mask-size 300ms ease;
+}
+
+.lyrics-empty {
+  transform: translateY(calc((var(--lyric-extend-top, 0px) - var(--lyric-extend-bottom, 0px)) / 2));
+}
+
+.lyrics-untimed {
+  padding-top: calc(20vh + var(--lyric-extend-top, 0px));
+  padding-bottom: calc(20vh + var(--lyric-extend-bottom, 0px));
+}
+
+.lyrics-tools {
+  bottom: calc(1rem + var(--lyric-extend-bottom, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-container {
+    transition: none;
+  }
 }
 
 .lyrics-perspective {

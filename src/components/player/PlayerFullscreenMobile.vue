@@ -96,7 +96,7 @@ const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value
       <PlayerLyrics
         v-else
         :word-lyric-authors="wordLyricAuthors" :parsed-lyrics="parsedLyrics" :has-timestamp="hasTimestamp" :current-line-index="currentLineIndex" :show-translation="showTranslation"
-        :font-viewport-height="height" controls-on-scroll-only class="mobile-lyrics"
+        :alignment-viewport="artArea" controls-on-scroll-only class="mobile-lyrics"
         :style="{ '--song-info-height': `${songInfoHeight}px`, '--progress-height': `${controls?.progressHeight ?? 0}px` }"
         @seek="player.seek" @user-scroll="emit('activity')"
       />
@@ -126,6 +126,7 @@ const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value
 }
 .mobile-heading {
   grid-area: 1 / 1;
+  z-index: 1;
 }
 .mobile-heading-actions {
   margin: calc(-1 * var(--mobile-top-padding)) calc(-1 * var(--mobile-inline-padding)) 8px;
@@ -136,16 +137,24 @@ const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value
   grid-area: 2 / 1;
 }
 .mobile-lyrics {
+  --lyric-extend-top: calc(var(--mobile-row-gap) + var(--song-info-height));
+  --lyric-extend-bottom: calc(var(--mobile-row-gap) + var(--progress-height));
+  --lyric-clip-top: var(--lyric-extend-top);
+  --lyric-clip-bottom: var(--lyric-extend-bottom);
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--lyric-extend-top)) 0 calc(-1 * var(--lyric-extend-bottom));
   height: auto;
+  clip-path: inset(var(--lyric-clip-top) 0 var(--lyric-clip-bottom));
+  transition: clip-path 300ms ease;
 }
 .mobile-immersive-lyrics .mobile-lyrics {
-  top: calc(-1 * (var(--mobile-row-gap) + var(--song-info-height)));
-  bottom: calc(-1 * (var(--mobile-row-gap) + var(--progress-height)));
+  --lyric-clip-top: 0px;
+  --lyric-clip-bottom: 0px;
 }
 .mobile-controls {
   grid-area: 3 / 1;
+  z-index: 1;
+  pointer-events: none;
 }
 .mobile-icon {
   display: inline-flex;
@@ -189,8 +198,14 @@ const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value
     grid-row: 2;
     align-self: end;
   }
-  .mobile-immersive-lyrics .mobile-lyrics {
-    inset: 0;
+  .mobile-lyrics {
+    --lyric-extend-top: 0px;
+    --lyric-extend-bottom: 0px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-lyrics {
+    transition: none;
   }
 }
 </style>

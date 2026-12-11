@@ -58,6 +58,11 @@ const timerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.s
 </template>
 
 <style scoped>
+.mobile-progress:not([inert]),
+.mobile-transport,
+.mobile-tools:not([inert]) {
+  pointer-events: auto;
+}
 .control-button {
   display: inline-flex;
   align-items: center;
