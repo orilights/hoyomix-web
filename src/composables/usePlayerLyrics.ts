@@ -4,7 +4,7 @@ import { computed, toValue } from 'vue'
 import { useWordLyricsQuery } from '@/composables/queries'
 import { i18n } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { mergeLyrics } from '@/utils'
+import { findLrcLineIndex, LRC_LEAD_SECONDS, mergeLyrics } from '@/utils'
 import { selectWordTranslation, wordLyricActiveRange } from '@/utils/word-lyrics'
 
 interface UsePlayerLyricsOptions {
@@ -46,14 +46,13 @@ export function usePlayerLyrics(options: UsePlayerLyricsOptions) {
   })) ?? [])
 
   const currentLineIndex = computed(() => {
-    const defaultOffset = wordLyrics.value ? 0 : 0.4
+    const defaultOffset = wordLyrics.value ? 0 : LRC_LEAD_SECONDS
     const currentTime = toValue(options.currentTime)
     const lyricsOffset = toValue(options.lyricsOffset)
 
     if (parsedLyrics.value.length === 0 || !hasTimestamp.value)
       return -1
 
-    // mergeLyrics 按时间升序排列，查找最后一个不晚于当前播放时间的行。
     const time = currentTime + defaultOffset + lyricsOffset
     if (Number.isNaN(time))
       return -1
@@ -70,16 +69,7 @@ export function usePlayerLyrics(options: UsePlayerLyricsOptions) {
       }
       return active >= 0 ? active : previous
     }
-    let left = 0
-    let right = parsedLyrics.value.length
-    while (left < right) {
-      const middle = Math.floor((left + right) / 2)
-      if (parsedLyrics.value[middle].time! <= time)
-        left = middle + 1
-      else
-        right = middle
-    }
-    return left - 1
+    return findLrcLineIndex(parsedLyrics.value, time)
   })
 
   return {

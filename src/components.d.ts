@@ -150,6 +150,7 @@ declare module 'vue' {
     LucideVolume2: typeof import('@lucide/vue')['Volume2']
     LucideVolumeX: typeof import('@lucide/vue')['VolumeX']
     LucideX: typeof import('@lucide/vue')['X']
+    LyricsSettingsPreview: typeof import('./components/player/LyricsSettingsPreview.vue')['default']
     MarkdownContent: typeof import('./components/common/MarkdownContent.vue')['default']
     MusicActions: typeof import('./components/MusicActions.vue')['default']
     MusicLyrics: typeof import('./components/MusicLyrics.vue')['default']

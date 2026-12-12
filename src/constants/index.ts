@@ -80,6 +80,14 @@ export const artistTypeSort = [
 ]
 
 export const lyricTimeRegex = /\[\d{2}:\d{2}\.\d{2,3}(?:\.\d{3})?\]/
+export const lyricsFontSizeRange = { min: 12, max: 48 }
+export const lyricsFontWeightRange = { min: 300, max: 700, step: 100 }
+export const defaultLyricsDisplay = {
+  lyricsOffset: 0,
+  lyricsFontSize: 16,
+  lyricsFontWeight: 400,
+  lyricsPerspective: false,
+}
 
 export const mobileUserAgentRegex = /iPhone|phone|android|iPod|pad|iPad/i
 

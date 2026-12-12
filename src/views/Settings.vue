@@ -4,11 +4,12 @@ import { usePreferredReducedMotion } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import ChangelogContent from '@/components/ChangelogContent.vue'
+import LyricsSettingsPreview from '@/components/player/LyricsSettingsPreview.vue'
 import { useChangelogQuery } from '@/composables/queries'
 import { useImageCache } from '@/composables/useImageCache'
 import { usePageScroll } from '@/composables/usePageScroll'
 import { usePageSeo } from '@/composables/usePageSeo'
-import { appGithubRepoUrl, appVersion, audioQualityOptions, fullscreenBackgroundOptions, getAppDescription, getQualityName, mediaSourceRegionOptions } from '@/constants'
+import { appGithubRepoUrl, appVersion, audioQualityOptions, fullscreenBackgroundOptions, getAppDescription, getQualityName, lyricsFontSizeRange, lyricsFontWeightRange, mediaSourceRegionOptions } from '@/constants'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useLanguageStore } from '@/store/language'
@@ -45,8 +46,14 @@ async function clearImageCache() {
     toast.error(imageCacheError.value || t('Settings.failed_to_clear_image_cache_please_try_again_later'))
 }
 const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, mobileFullscreenLayout, fullscreenCoverShape, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
-const { fullscreenBackgroundStyle, lyricsPerspective, songQueueAddBehavior } = storeToRefs(player)
+const { fullscreenBackgroundStyle, lyricsFontSize, lyricsFontWeight, lyricsOffset, lyricsPerspective, songQueueAddBehavior } = storeToRefs(player)
 const { user, isLoggedIn } = storeToRefs(auth)
+
+function changeLyricsOffset(event: Event) {
+  const input = event.target as HTMLInputElement
+  player.setLyricsOffset(input.valueAsNumber)
+  input.value = String(Number(lyricsOffset.value.toFixed(3)))
+}
 
 const songListPlayOptions: { value: SongListPlayBehavior, label: string }[] = [
   { value: 'ask', get label() {
@@ -415,6 +422,59 @@ onMounted(() => {
             <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
               {{ t('Settings.word_lyrics_source') }}
               <a href="https://github.com/amll-dev/amll-ttml-db" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">AMLL TTML DataBase</a>
+            </p>
+          </div>
+          <section aria-labelledby="lyrics-font-heading">
+            <div class="mb-2 flex items-center justify-between gap-3">
+              <h3 id="lyrics-font-heading" class="font-bold text-lg">
+                {{ t('Settings.lyrics_font_settings') }}
+              </h3>
+              <button
+                type="button"
+                class="min-h-8 cursor-pointer text-right text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                @click="player.resetLyricsFont()"
+              >
+                {{ t('Settings.reset_lyrics_font_style') }}
+              </button>
+            </div>
+            <div class="grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl border border-gray-200 bg-white/60 p-4 sm:grid-cols-2 dark:border-gray-700 dark:bg-[var(--theme-surface)]/60">
+              <div>
+                <label for="lyrics-font-size" class="flex justify-between gap-2 text-sm">
+                  {{ t('Settings.lyrics_font_size') }}
+                  <span class="text-gray-600 dark:text-gray-400 tabular-nums" aria-hidden="true">{{ lyricsFontSize }} px</span>
+                </label>
+                <input
+                  id="lyrics-font-size" v-model.number="lyricsFontSize" type="range"
+                  :min="lyricsFontSizeRange.min" :max="lyricsFontSizeRange.max" :aria-valuetext="`${lyricsFontSize} px`"
+                  class="h-8 w-full cursor-pointer accent-blue-500"
+                >
+              </div>
+              <div>
+                <label for="lyrics-font-weight" class="flex justify-between gap-2 text-sm">
+                  {{ t('Settings.lyrics_font_weight') }}
+                  <span class="text-gray-600 dark:text-gray-400 tabular-nums" aria-hidden="true">{{ lyricsFontWeight }}</span>
+                </label>
+                <input
+                  id="lyrics-font-weight" v-model.number="lyricsFontWeight" type="range"
+                  :min="lyricsFontWeightRange.min" :max="lyricsFontWeightRange.max" :step="lyricsFontWeightRange.step"
+                  class="h-8 w-full cursor-pointer accent-blue-500"
+                >
+              </div>
+              <LyricsSettingsPreview class="min-w-0 sm:col-span-2" />
+            </div>
+          </section>
+          <div class="max-w-xs">
+            <label for="lyrics-offset" class="block text-lg font-bold mb-2">
+              {{ t('Settings.lyrics_time_offset') }}
+            </label>
+            <input
+              id="lyrics-offset" :value="Number(lyricsOffset.toFixed(3))" type="number" step="0.1"
+              aria-describedby="lyrics-offset-help"
+              class="w-28 h-9 rounded-lg border border-gray-200 dark:border-gray-700 bg-black/5 dark:bg-white/5 px-3 tabular-nums focus-visible:outline-blue-500"
+              @change="changeLyricsOffset" @keydown.enter="($event.target as HTMLInputElement).blur()"
+            >
+            <p id="lyrics-offset-help" class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              {{ t('Settings.lyrics_time_offset_help') }}
             </p>
           </div>
           <div>

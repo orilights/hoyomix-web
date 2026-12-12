@@ -2,6 +2,7 @@
 import type { LyricLine } from '@/utils'
 import { useResizeObserver } from '@vueuse/core'
 import { useWordLyricAnimation } from '@/composables/useWordLyricAnimation'
+import { lyricsFontSizeRange } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
 import { animateWordLyricScroll } from '@/utils/lyric-scroll'
@@ -16,6 +17,7 @@ const props = defineProps<{
   controlsOnScrollOnly?: boolean
   alignmentViewport?: HTMLElement | null
   wordLyricAuthors?: string[]
+  preview?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -26,11 +28,9 @@ const emit = defineEmits<{
 const { parsedLyrics, hasTimestamp, currentLineIndex } = toRefs(props)
 
 const player = usePlayerStore()
-const { lyricsOffset, lyricsFontSize, lyricsPerspective } = storeToRefs(player)
+const { lyricsOffset, lyricsFontSize, lyricsFontWeight, lyricsPerspective } = storeToRefs(player)
 const perspectiveEnabled = computed(() => hasTimestamp.value && lyricsPerspective.value)
 
-const MIN_FONT_SIZE = 12
-const MAX_FONT_SIZE = 32
 const FONT_STEP = 4
 // 透视纵深：字号恒定，只用 transform 缩放并向视口中心收拢，
 // 让层级随滚动位置连续变化，滚动过程中不再触发重排。
@@ -83,7 +83,7 @@ function measureViewport() {
 
 const autoFontSize = computed(() => {
   const height = alignmentHeight.value
-  if (!height)
+  if (props.preview || !height)
     return lyricsFontSize.value
   return Math.round(lyricsFontSize.value * Math.min(1.6, Math.max(0.85, height / 760)) * 10) / 10
 })
@@ -201,14 +201,14 @@ function onTouchEnd() {
 
 // 合并同一轮更新的定位请求，在 DOM 更新后读取布局。
 watch(
-  [parsedLyrics, scrollLineIndex, lyricsFontSize, () => props.showTranslation, perspectiveEnabled],
-  ([lines, , fontSize, translation, perspective], [previousLines, , previousFontSize, previousTranslation, previousPerspective]) => {
-    const contentChanged = lines !== previousLines || fontSize !== previousFontSize || translation !== previousTranslation
+  [parsedLyrics, scrollLineIndex, lyricsFontSize, lyricsFontWeight, () => props.showTranslation, perspectiveEnabled],
+  ([lines, , fontSize, fontWeight, translation, perspective], [previousLines, , previousFontSize, previousFontWeight, previousTranslation, previousPerspective]) => {
+    const contentChanged = lines !== previousLines || fontSize !== previousFontSize || fontWeight !== previousFontWeight || translation !== previousTranslation
     const layoutChanged = contentChanged || perspective !== previousPerspective
     if (layoutChanged)
       measureRows()
     if (contentChanged || !userScrolling.value)
-      scrollToCurrentLine(!layoutChanged)
+      scrollToCurrentLine(!layoutChanged && !props.preview)
     applyPerspective()
   },
   { flush: 'post' },
@@ -232,10 +232,7 @@ function scrollToCurrentLine(smooth = true) {
 }
 
 function handleChangeFontSize(delta: number) {
-  const newSize = lyricsFontSize.value + delta
-  if (newSize >= MIN_FONT_SIZE && newSize <= MAX_FONT_SIZE) {
-    lyricsFontSize.value = newSize
-  }
+  lyricsFontSize.value = Math.min(lyricsFontSizeRange.max, Math.max(lyricsFontSizeRange.min, lyricsFontSize.value + delta))
 }
 
 watch(reducedMotion, (value) => {
@@ -251,7 +248,7 @@ function onClickLine(line: LyricLine) {
     skipNextClick.value = false
     return
   }
-  if (line.time === null)
+  if (props.preview || line.time === null)
     return
   // 点击歌词跳转时重置手动滚动状态
   userScrolling.value = false
@@ -287,13 +284,15 @@ onUnmounted(() => {
   >
     <div
       ref="lyricContainer"
-      class="lyrics-container h-full overflow-y-auto scrollbar-hide"
+      class="lyrics-container h-full scrollbar-hide"
       :class="{
+        'overflow-y-auto': !preview,
+        'overflow-hidden pointer-events-none': preview,
         'flex items-center justify-center': parsedLyrics.length === 0,
         'lyrics-timed': hasTimestamp,
         'lyrics-perspective': perspectiveEnabled,
       }"
-      :style="{ 'fontSize': `${autoFontSize}px`, '--lyric-focus': String(FOCUS_SCALE) }"
+      :style="{ 'fontSize': `${autoFontSize}px`, '--lyric-font-weight': lyricsFontWeight, '--lyric-focus': String(FOCUS_SCALE) }"
       @wheel.passive="onWheel"
       @scroll.passive="schedulePerspective"
       @touchstart.passive="onTouchStart"
@@ -317,10 +316,10 @@ onUnmounted(() => {
           :class="[
             hasDuet ? `lyric-duet-${duetSides[index]}` : '',
             !line.wordLine && index === currentLineIndex ? 'text-white' : 'text-white/40',
-            line.time !== null ? 'cursor-pointer hover:bg-white/10' : 'cursor-default',
+            !preview && line.time !== null ? 'cursor-pointer hover:bg-white/10' : 'cursor-default',
           ]"
-          :role="line.time !== null ? 'button' : undefined"
-          :tabindex="line.time !== null ? 0 : undefined"
+          :role="!preview && line.time !== null ? 'button' : undefined"
+          :tabindex="!preview && line.time !== null ? 0 : undefined"
           @click="onClickLine(line)"
           @keydown.enter.prevent="onClickLine(line)"
           @keydown.space.prevent="onClickLine(line)"
@@ -356,7 +355,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <Transition name="fade">
+    <Transition v-if="!preview" name="fade">
       <div
         v-show="userScrolling || (isHovering && !controlsOnScrollOnly)"
         class="lyrics-tools absolute right-2 flex flex-col gap-1 z-10"
@@ -368,7 +367,7 @@ onUnmounted(() => {
         >
           <button
             class="w-8 h-8 rounded-full bg-black/40 backdrop-blur text-white/70 hover:text-white hover:bg-white/20 transition-colors flex items-center justify-center text-xs font-medium"
-            @click="lyricsOffset -= 0.2"
+            @click="player.setLyricsOffset(lyricsOffset - 0.2)"
           >
             <LucideRotateCcw class="size-4" />
           </button>
@@ -380,7 +379,7 @@ onUnmounted(() => {
         >
           <button
             class="w-8 h-8 rounded-full bg-black/40 backdrop-blur text-white/70 hover:text-white hover:bg-white/20 transition-colors flex items-center justify-center text-xs font-medium"
-            @click="lyricsOffset = 0"
+            @click="player.setLyricsOffset(0)"
           >
             {{ lyricsOffset.toFixed(1) }}
           </button>
@@ -392,7 +391,7 @@ onUnmounted(() => {
         >
           <button
             class="w-8 h-8 rounded-full bg-black/40 backdrop-blur text-white/70 hover:text-white hover:bg-white/20 transition-colors flex items-center justify-center text-xs font-medium"
-            @click="lyricsOffset += 0.2"
+            @click="player.setLyricsOffset(lyricsOffset + 0.2)"
           >
             <LucideRotateCw class="size-4" />
           </button>
@@ -404,7 +403,7 @@ onUnmounted(() => {
         >
           <button
             class="w-8 h-8 rounded-full bg-black/40 backdrop-blur text-white/70 hover:text-white hover:bg-white/20 transition-colors flex items-center justify-center text-xs font-medium disabled:opacity-30 disabled:cursor-not-allowed"
-            :disabled="lyricsFontSize >= MAX_FONT_SIZE"
+            :disabled="lyricsFontSize >= lyricsFontSizeRange.max"
             @click="handleChangeFontSize(FONT_STEP)"
           >
             <LucideAArrowUp class="size-4" />
@@ -417,7 +416,7 @@ onUnmounted(() => {
         >
           <button
             class="w-8 h-8 rounded-full bg-black/40 backdrop-blur text-white/70 hover:text-white hover:bg-white/20 transition-colors flex items-center justify-center text-xs font-medium disabled:opacity-30 disabled:cursor-not-allowed"
-            :disabled="lyricsFontSize <= MIN_FONT_SIZE"
+            :disabled="lyricsFontSize <= lyricsFontSizeRange.min"
             @click="handleChangeFontSize(-FONT_STEP)"
           >
             <LucideAArrowDown class="size-4" />
@@ -436,6 +435,7 @@ onUnmounted(() => {
 }
 
 .lyric-text {
+  font-weight: var(--lyric-font-weight);
   overflow-wrap: anywhere;
 }
 

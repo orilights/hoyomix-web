@@ -3,7 +3,7 @@ import type { SleepTimerPreferences } from '@/utils/sleep-timer'
 import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
 import { getLyricsApi, getSongMediaApi } from '@/api/music'
-import { audioQualityOptions, fullscreenBackgroundOptions } from '@/constants'
+import { audioQualityOptions, defaultLyricsDisplay, fullscreenBackgroundOptions, lyricsFontWeightRange } from '@/constants'
 import { t } from '@/i18n'
 import { clearMediaSession, getAvailableQualities, parseSongMediaResponse, selectLyricProvider, selectMediaUrlsWithSource, setupMediaSessionHandlers, updateMediaSession } from '@/utils'
 import { getAudioPlayer } from '@/utils/player'
@@ -30,9 +30,7 @@ export const usePlayerStore = defineStore('player', {
     enableMediaSession: true,
     showTranslation: true,
     showFullscreenLyrics: true,
-    lyricsOffset: 0,
-    lyricsFontSize: 16,
-    lyricsPerspective: false,
+    ...defaultLyricsDisplay,
     lyricsSource: 'ncm' as LyricsSource,
     useWordLyrics: true,
     mobileFullscreenLayout: 'cover' as MobileFullscreenLayout,
@@ -634,6 +632,16 @@ export const usePlayerStore = defineStore('player', {
       this.showFullscreenLyrics = !this.showFullscreenLyrics
     },
 
+    setLyricsOffset(offset: number) {
+      if (Number.isFinite(offset))
+        this.lyricsOffset = Number(offset.toFixed(3))
+    },
+
+    resetLyricsFont() {
+      const { lyricsFontSize, lyricsFontWeight } = defaultLyricsDisplay
+      this.$patch({ lyricsFontSize, lyricsFontWeight })
+    },
+
     setLyricsSource(source: LyricsSource) {
       this.lyricsSource = source
       this.fetchLyric()
@@ -770,6 +778,12 @@ export const usePlayerStore = defineStore('player', {
         store.useWordLyrics = true
       if (typeof store.showFullscreenLyrics !== 'boolean')
         store.showFullscreenLyrics = true
+      const { min, max, step } = lyricsFontWeightRange
+      const weight = store.lyricsFontWeight
+      if (typeof weight !== 'number' || weight < min || weight > max || (weight - min) % step !== 0)
+        store.lyricsFontWeight = defaultLyricsDisplay.lyricsFontWeight
+      if (!Number.isFinite(store.lyricsOffset))
+        store.lyricsOffset = defaultLyricsDisplay.lyricsOffset
     },
     pick: [
       'playlist',
@@ -788,6 +802,7 @@ export const usePlayerStore = defineStore('player', {
       'showFullscreenLyrics',
       'lyricsOffset',
       'lyricsFontSize',
+      'lyricsFontWeight',
       'lyricsPerspective',
       'lyricsSource',
       'useWordLyrics',

@@ -24,6 +24,22 @@ export interface LyricLine {
   wordLine?: WordLyricLine
 }
 
+export const LRC_LEAD_SECONDS = 0.4
+
+/** 已按时间排序的 LRC 歌词中，查找最后一句不晚于给定时间的歌词。 */
+export function findLrcLineIndex(lines: readonly LyricLine[], time: number): number {
+  let left = 0
+  let right = lines.length
+  while (left < right) {
+    const middle = Math.floor((left + right) / 2)
+    if (lines[middle].time! <= time)
+      left = middle + 1
+    else
+      right = middle
+  }
+  return left - 1
+}
+
 const lrcLineRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g
 const ncmOpeningTag = /^[^\S\r\n]*(\[00:00\.00)-1\]/gm
 

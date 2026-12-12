@@ -19,7 +19,7 @@ const emit = defineEmits<{
   headerTouchEnd: [cancelled?: boolean]
 }>()
 const player = usePlayerStore()
-const { currentSong, mobileFullscreenLayout, showTranslation, isImmersive, immersiveControlsVisible, lyricsFontSize } = storeToRefs(player)
+const { currentSong, mobileFullscreenLayout, showTranslation, isImmersive, immersiveControlsVisible, lyricsFontSize, lyricsFontWeight } = storeToRefs(player)
 const controlsHidden = computed(() => isImmersive.value && !immersiveControlsVisible.value)
 let suppressActivityClick = false
 
@@ -43,13 +43,20 @@ const { height: songInfoHeight } = useElementSize(songInfo)
 const controls = useTemplateRef<InstanceType<typeof PlayerControlMobile>>('controls')
 const artArea = useTemplateRef<HTMLElement>('artArea')
 const { width, height } = useElementSize(artArea)
+const MIN_COVER_SIZE = 72
 // Reserve two 1.25-line-height lines plus the translation gap, independent of the current lyric.
 const lyricHeight = computed(() => Math.max(48, lyricsFontSize.value * 2.5 + 4))
-const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value - lyricHeight.value - 20, 440)))
+// Include the 20px gap and 16px top padding so large lyrics fit on short screens.
+const coverAreaMinHeight = computed(() => Math.max(180, MIN_COVER_SIZE + lyricHeight.value + 20 + 16))
+const coverSize = computed(() => Math.max(MIN_COVER_SIZE, Math.min(width.value, height.value - lyricHeight.value - 20, 440)))
 </script>
 
 <template>
-  <div class="mobile-fullscreen relative z-10 flex-1 min-h-0 text-white" :class="{ 'mobile-immersive-lyrics': controlsHidden && mobileFullscreenLayout === 'lyrics' }">
+  <div
+    class="mobile-fullscreen relative z-10 flex-1 min-h-0 text-white"
+    :class="{ 'mobile-immersive-lyrics': controlsHidden && mobileFullscreenLayout === 'lyrics' }"
+    :style="mobileFullscreenLayout === 'cover' ? { '--mobile-art-min-height': `${coverAreaMinHeight}px` } : undefined"
+  >
     <header
       class="mobile-heading"
       :class="{ invisible: controlsHidden }"
@@ -81,7 +88,7 @@ const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value
           <slot name="cover" />
         </div>
         <div class="w-full shrink-0 overflow-hidden text-center" :style="{ height: `${lyricHeight}px` }">
-          <div v-if="compactLyricLine" :key="compactLyricIndex" class="leading-tight">
+          <div v-if="compactLyricLine" :key="compactLyricIndex" class="leading-tight" :style="{ fontWeight: lyricsFontWeight }">
             <PlayerScrollingText :text="compactLyricLine.text" :title="compactLyricLine.text" :style="{ fontSize: `${lyricsFontSize}px` }" />
             <PlayerScrollingText
               v-if="showTranslation && compactLyricLine.translation"
@@ -118,7 +125,7 @@ const coverSize = computed(() => Math.max(72, Math.min(width.value, height.value
   --mobile-row-gap: 8px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(180px, 1fr) auto;
+  grid-template-rows: auto minmax(var(--mobile-art-min-height, 180px), 1fr) auto;
   gap: var(--mobile-row-gap);
   overflow-y: auto;
   overscroll-behavior: contain;
