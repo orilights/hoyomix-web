@@ -152,6 +152,14 @@ function closeDesktopSubmenu(restoreFocus = false) {
   desktopSubmenuTrigger = null
 }
 
+function onDesktopMenuPointerOver(event: PointerEvent) {
+  if (!desktopSubmenu.value || event.pointerType !== 'mouse' || !(event.target instanceof Element))
+    return
+
+  if (event.target.closest('button:not([aria-haspopup="menu"])'))
+    closeDesktopSubmenu(desktopSubmenuPanel.value?.contains(document.activeElement))
+}
+
 function onDesktopMenuPointerLeave(event: PointerEvent) {
   if (event.pointerType === 'mouse' && !desktopSubmenuPanel.value?.contains(document.activeElement))
     closeDesktopSubmenu()
@@ -690,6 +698,7 @@ function onHeaderTouchEnd(cancelled = false) {
                   role="menu"
                   :aria-label="t('PlayerFullscreen.player_settings')"
                   class="player-popup-menu desktop-player-menu overflow-y-auto"
+                  @pointerover="onDesktopMenuPointerOver"
                   @click="closePlayerMenu()"
                 >
                   <button type="button" role="menuitem" class="player-menu-item" @click="showSleepTimer = true">
