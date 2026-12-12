@@ -1,4 +1,4 @@
-import type { ContributionRankingPeriod, MapSongsParams, MapSongsSort, PlaylistCollectionFields, PlaylistCollectionUpdate, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod } from '@/types/core'
+import type { ArtistProfile, ContributionRankingPeriod, MapSongsParams, MapSongsSort, PlaylistCollectionFields, PlaylistCollectionUpdate, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod } from '@/types/core'
 import type { EditRequestParams } from '@/types/edit-request'
 import type { SearchType } from '@/types/search'
 
@@ -45,6 +45,7 @@ import {
   getVideoSourcesApi,
   getWordLyricsApi,
   removeAlbumFavoriteApi,
+  submitArtistProfileApi,
   updatePlaylistCollectionApi,
   updatePlaylistSongsApi,
 } from '@/api/music'
@@ -209,6 +210,21 @@ export function useArtistOverviewQuery() {
   return useQuery({
     queryKey: ['artists'],
     queryFn: getArtistsApi,
+  })
+}
+
+export function useArtistProfileMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, changes }: { id: number, name: string, changes: Partial<ArtistProfile> }) => submitArtistProfileApi(id, changes),
+    onSuccess(result, { id, name }) {
+      void client.invalidateQueries({ queryKey: ['editRequests'] })
+      if (result.directApproved) {
+        void client.invalidateQueries({ queryKey: ['artistInfo', name] })
+        void client.invalidateQueries({ queryKey: ['contributions', 'artist', id] })
+        void client.invalidateQueries({ queryKey: ['contributionRanking'] })
+      }
+    },
   })
 }
 

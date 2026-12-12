@@ -20,6 +20,7 @@ declare module 'vue' {
     AppSelect: typeof import('./components/common/AppSelect.vue')['default']
     ArtistAlbumList: typeof import('./components/ArtistAlbumList.vue')['default']
     ArtistListByType: typeof import('./components/ArtistListByType.vue')['default']
+    ArtistProfileEditDialog: typeof import('./components/ArtistProfileEditDialog.vue')['default']
     ArtistSongsHoverCard: typeof import('./components/ArtistSongsHoverCard.vue')['default']
     AsyncFade: typeof import('./components/common/AsyncFade.vue')['default']
     AuthDialog: typeof import('./components/user/AuthDialog.vue')['default']

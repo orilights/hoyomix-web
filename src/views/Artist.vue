@@ -1,12 +1,28 @@
 <script setup lang="ts">
 import type { ArtistInfo } from '@/types/core'
+import { useResizeObserver } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { useArtistInfoQuery, useArtistNameByAliasQuery } from '@/composables/queries'
 import { usePageSeo } from '@/composables/usePageSeo'
 import { formatNumber, t } from '@/i18n'
+import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { getProductIconUrl, getProductName } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+
+const auth = useAuthStore()
+const editing = ref(false)
+const descriptionElement = ref<HTMLElement>()
+const expanded = ref(false)
+const overflowing = ref(false)
+function measureDescription() {
+  const el = descriptionElement.value
+  if (!el)
+    return
+  const collapsedHeight = 4 * Number.parseFloat(getComputedStyle(el).lineHeight)
+  overflowing.value = el.scrollHeight > collapsedHeight + 1
+}
+useResizeObserver(descriptionElement, measureDescription)
 
 const route = useRoute()
 const router = useRouter()
@@ -107,7 +123,15 @@ const allRoles = computed(() => {
     .sort((a, b) => b.count - a.count)
 })
 
+watch(() => artistInfo.value?.description, () => {
+  expanded.value = false
+  nextTick(measureDescription)
+}, { flush: 'post' })
+
 watch(artistName, () => {
+  editing.value = false
+  expanded.value = false
+  overflowing.value = false
   selectedRole.value = null
   selectedProduct.value = null
   selectedYear.value = null
@@ -128,11 +152,36 @@ onMounted(() => {
 
     <div v-else class="flex flex-col lg:flex-row gap-4 mt-4">
       <div class="w-full lg:w-[400px] shrink-0 h-fit p-4 bg-black/5 dark:bg-white/5 rounded-xl">
-        <div class="font-bold text-2xl pb-4">
-          {{ artistName }}
+        <div class="pb-4">
+          <div class="flex items-start justify-between gap-2">
+            <div class="font-bold text-2xl break-words min-w-0">
+              {{ artistName }}
+            </div>
+            <AppButton size="sm" variant="ghost" :aria-label="t('Artist.edit')" :title="t('Artist.edit')" @click="editing = auth.requireLogin()">
+              <LucidePencil class="size-4" />
+            </AppButton>
+          </div>
+          <div v-if="artistInfo?.displayAlias?.length" class="text-sm text-gray-500 dark:text-gray-400 break-words mt-1">
+            {{ artistInfo.displayAlias.join(' / ') }}
+          </div>
           <div v-if="artistInfo?.isHoyomix || artistInfo?.isFormerHoyomix" class="font-normal text-base text-gray-500 dark:text-gray-400">
             {{ t(artistInfo?.isFormerHoyomix ? 'Artist.former_hoyomix_member' : 'Artist.hoyomix_member') }}
           </div>
+        </div>
+        <div v-if="artistInfo?.description?.trim()" class="text-sm mb-4">
+          <div
+            id="artist-description" ref="descriptionElement"
+            class="whitespace-pre-wrap break-words leading-6"
+            :class="{ 'detail-description-collapsed': !expanded }"
+          >
+            {{ artistInfo.description }}
+          </div>
+          <button
+            v-if="overflowing" class="text-blue-500 cursor-pointer mt-1" aria-controls="artist-description"
+            :aria-expanded="expanded" @click="expanded = !expanded"
+          >
+            {{ expanded ? t('Album.collapse_description') : t('Album.expand_description') }}
+          </button>
         </div>
         <div class="font-bold mt-2 mb-1">
           {{ t('Artist.projects') }}
@@ -185,6 +234,7 @@ onMounted(() => {
         </section>
         <ArtistAlbumList v-if="artistInfoResolved" :albums-list="albumsFilteredByYear" :artist-info="artistInfoResolved" :selected-role="selectedRole" :selected-product="selectedProduct" />
       </div>
+      <ArtistProfileEditDialog v-if="artistInfo" v-model="editing" :artist="artistInfo" />
     </div>
   </AsyncFade>
 </template>

@@ -97,7 +97,12 @@ export type EditRequestResponse
   = | { directApproved: true, requestId: number, contributionId: number }
     | { directApproved?: undefined, id: number, status: string }
 
-export interface ArtistInfo {
+export interface ArtistProfile {
+  displayAlias: string[]
+  description: string
+}
+
+export interface ArtistInfo extends ArtistProfile {
   id: number
   name: string
   alias: string[]

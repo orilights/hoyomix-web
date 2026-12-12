@@ -51,7 +51,7 @@
   gap: 12px 16px;
 }
 
-.detail-page .detail-description-collapsed {
+.detail-description-collapsed {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
