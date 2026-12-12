@@ -640,24 +640,26 @@ onMounted(() => {
 
           <div>
             <div class="font-bold text-lg mb-2">
-              {{ t('Settings.volume_normalization') }}
+              Media Session API
             </div>
             <div class="flex items-center gap-3">
               <button
-                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                :class="normalizationActive ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none"
+                :class="enableMediaSession ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
                 role="switch"
-                :aria-label="t('Settings.volume_normalization')"
-                :disabled="!enableAudioContext"
-                :aria-checked="normalizationActive"
-                @click="player.setNormalization(!normalizeVolume)"
+                :aria-label="t('Settings.enable_media_session_api')"
+                :aria-checked="enableMediaSession"
+                @click="player.setMediaSessionEnabled(!enableMediaSession)"
               >
                 <span
                   class="pointer-events-none inline-block size-5 rounded-full bg-white shadow ring-0 transition-transform duration-200"
-                  :class="normalizationActive ? 'translate-x-5' : 'translate-x-0'"
+                  :class="enableMediaSession ? 'translate-x-5' : 'translate-x-0'"
                 />
               </button>
-              <span class="text-sm text-gray-600 dark:text-gray-400">{{ normalizationActive ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+              <span class="text-sm text-gray-600 dark:text-gray-400">{{ enableMediaSession ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+            </div>
+            <div class="text-sm text-gray-600 dark:text-gray-400 mt-2">
+              {{ t('Settings.show_song_details_playback_progress_and_controls_in_system') }}
             </div>
           </div>
 
@@ -687,26 +689,28 @@ onMounted(() => {
 
           <div>
             <div class="font-bold text-lg mb-2">
-              Media Session API
+              {{ t('Settings.volume_normalization') }}
             </div>
             <div class="flex items-center gap-3">
               <button
-                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none"
-                :class="enableMediaSession ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                :class="normalizationActive ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
                 role="switch"
-                :aria-label="t('Settings.enable_media_session_api')"
-                :aria-checked="enableMediaSession"
-                @click="player.setMediaSessionEnabled(!enableMediaSession)"
+                :aria-label="t('Settings.volume_normalization')"
+                :aria-describedby="!enableAudioContext ? 'normalization-unavailable' : undefined"
+                :disabled="!enableAudioContext"
+                :aria-checked="normalizationActive"
+                @click="player.setNormalization(!normalizeVolume)"
               >
                 <span
                   class="pointer-events-none inline-block size-5 rounded-full bg-white shadow ring-0 transition-transform duration-200"
-                  :class="enableMediaSession ? 'translate-x-5' : 'translate-x-0'"
+                  :class="normalizationActive ? 'translate-x-5' : 'translate-x-0'"
                 />
               </button>
-              <span class="text-sm text-gray-600 dark:text-gray-400">{{ enableMediaSession ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+              <span class="text-sm text-gray-600 dark:text-gray-400">{{ normalizationActive ? t('Settings.enabled') : t('Settings.disabled') }}</span>
             </div>
-            <div class="text-sm text-gray-600 dark:text-gray-400 mt-2">
-              {{ t('Settings.show_song_details_playback_progress_and_controls_in_system') }}
+            <div v-if="!enableAudioContext" id="normalization-unavailable" class="text-sm text-gray-600 dark:text-gray-400 mt-2">
+              {{ t('Settings.volume_normalization_unavailable') }}
             </div>
           </div>
 

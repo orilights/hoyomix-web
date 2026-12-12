@@ -26,7 +26,7 @@ const {
   lyricTranslation,
   showTranslation,
   showFullscreenLyrics,
-  showSpectrum,
+  spectrumActive,
   enableAudioContext,
   lyricsOffset,
   fullscreenBackgroundStyle,
@@ -47,6 +47,7 @@ const coverArtClasses = computed(() => ({
 }))
 const backgroundStyleLabel = computed(() => fullscreenBackgroundOptions.find(option => option.value === fullscreenBackgroundStyle.value)?.label)
 const showSleepTimer = ref(false)
+const showPlayerInfo = ref(false)
 const sleepTimerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.sleepTimerNow))
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
 const coverMenu = ref<{ x: number, y: number } | null>(null)
@@ -94,6 +95,14 @@ function closePlayerMenu(restoreFocus = isMobileViewport.value) {
         playerMenuTriggerRef.value?.focus({ preventScroll: true })
     })
   }
+}
+
+async function openPlayerInfo() {
+  closePlayerMenu(true)
+  // 先将焦点还给菜单按钮，弹窗关闭时可返回原处。
+  await nextTick()
+  if (isFullscreen.value && currentSong.value)
+    showPlayerInfo.value = true
 }
 
 async function openPlayerMenu() {
@@ -314,6 +323,7 @@ watch(isFullscreen, (value) => {
     closeCoverMenu()
     closePlayerMenu(false)
     showSleepTimer.value = false
+    showPlayerInfo.value = false
   }
 })
 watch(isMobileViewport, () => {
@@ -325,6 +335,7 @@ watch(currentSong, (song) => {
   if (!song) {
     closePlayerMenu(false)
     showSleepTimer.value = false
+    showPlayerInfo.value = false
   }
 })
 
@@ -450,7 +461,7 @@ function showImmersiveControls() {
   if (immersiveTimer)
     clearTimeout(immersiveTimer)
   immersiveTimer = null
-  if (showPlayerMenu.value || coverMenu.value || showSleepTimer.value || (isMobileViewport.value && player.showPlaylist))
+  if (showPlayerMenu.value || coverMenu.value || showSleepTimer.value || showPlayerInfo.value || (isMobileViewport.value && player.showPlaylist))
     return
   immersiveTimer = setTimeout(() => {
     player.setImmersiveControlsVisible(false)
@@ -470,7 +481,7 @@ function onImmersiveMovement() {
   onImmersiveActivity()
 }
 
-watch([isImmersive, showPlayerMenu, coverMenu, showSleepTimer, () => isMobileViewport.value && player.showPlaylist], ([immersive]) => {
+watch([isImmersive, showPlayerMenu, coverMenu, showSleepTimer, showPlayerInfo, () => isMobileViewport.value && player.showPlaylist], ([immersive]) => {
   if (immersive) {
     showImmersiveControls()
   }
@@ -777,13 +788,18 @@ function onHeaderTouchEnd(cancelled = false) {
                   </button>
                   <button
                     type="button" role="menuitemcheckbox" class="player-menu-item"
-                    :aria-checked="showSpectrum" :disabled="!enableAudioContext"
+                    :aria-checked="spectrumActive" :disabled="!enableAudioContext"
                     :title="!enableAudioContext ? t('PlayerFullscreen.enable_audio_visualization_in_settings_first') : undefined"
                     @click="player.toggleSpectrum()"
                   >
                     <LucideAudioLines class="size-4 shrink-0" />
                     <span class="flex-1">{{ t('PlayerFullscreen.spectrum_visualization') }}</span>
-                    <LucideCheck v-if="showSpectrum" class="size-4" :class="enableAudioContext ? 'text-blue-400' : 'text-white/40'" />
+                    <LucideCheck v-if="spectrumActive" class="size-4 text-blue-400" />
+                  </button>
+                  <div class="my-1 border-t border-white/15" />
+                  <button type="button" role="menuitem" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerInfo">
+                    <LucideInfo class="size-4 shrink-0" />
+                    <span class="flex-1">{{ t('PlayerInfo.title') }}</span>
                   </button>
                 </div>
                 <Transition name="desktop-submenu" @before-leave="el => el.setAttribute('inert', '')">
@@ -879,7 +895,7 @@ function onHeaderTouchEnd(cancelled = false) {
         </div>
 
         <div
-          v-if="showSpectrum && enableAudioContext" class="absolute inset-x-0 bottom-0 z-0 pointer-events-none duration-300 ease"
+          v-if="spectrumActive" class="absolute inset-x-0 bottom-0 z-0 pointer-events-none duration-300 ease"
           :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30vh' }"
           :class="{ 'translate-y-[72px]': isImmersive && !immersiveControlsVisible }"
         >
@@ -896,7 +912,7 @@ function onHeaderTouchEnd(cancelled = false) {
         <div class="absolute inset-y-0 left-0 rounded-r-full bg-white/80" :style="{ width: `${duration > 0 ? currentTime / duration * 100 : 0}%` }" />
       </div>
 
-      <div v-if="isMobileViewport && showSpectrum && enableAudioContext" class="absolute inset-x-0 bottom-0 pointer-events-none" :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30%' }">
+      <div v-if="isMobileViewport && spectrumActive" class="absolute inset-x-0 bottom-0 pointer-events-none" :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30%' }">
         <PlayerSpectrum :active="isPlaying" />
       </div>
 
@@ -1014,13 +1030,18 @@ function onHeaderTouchEnd(cancelled = false) {
               </button>
               <button
                 type="button" class="player-menu-item"
-                :aria-pressed="showSpectrum" :disabled="!enableAudioContext"
+                :aria-pressed="spectrumActive" :disabled="!enableAudioContext"
                 :title="!enableAudioContext ? t('PlayerFullscreen.enable_audio_visualization_in_settings_first') : undefined"
                 @click="player.toggleSpectrum(); closePlayerMenu()"
               >
                 <LucideAudioLines class="size-4 shrink-0" />
                 <span class="flex-1">{{ t('PlayerFullscreen.spectrum_visualization') }}</span>
-                <LucideCheck v-if="showSpectrum" class="size-4" :class="enableAudioContext ? 'text-blue-400' : 'text-white/40'" />
+                <LucideCheck v-if="spectrumActive" class="size-4 text-blue-400" />
+              </button>
+              <div class="my-1 border-t border-white/15" />
+              <button type="button" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerInfo">
+                <LucideInfo class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('PlayerInfo.title') }}</span>
               </button>
             </div>
           </div>
@@ -1092,6 +1113,9 @@ function onHeaderTouchEnd(cancelled = false) {
     </div>
   </Transition>
   <PlayerSleepTimer v-model="showSleepTimer" />
+  <AppDialog v-model="showPlayerInfo" :title="t('PlayerInfo.title')" size="md">
+    <PlayerInfo />
+  </AppDialog>
 </template>
 
 <style scoped>

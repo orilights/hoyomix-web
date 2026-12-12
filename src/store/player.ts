@@ -27,7 +27,7 @@ export const usePlayerStore = defineStore('player', {
     showSpectrum: false,
     spectrumSettings: createSpectrumSettings(),
     enableAudioContext: true,
-    normalizeVolume: false,
+    normalizeVolume: true,
     enableMediaSession: true,
     showTranslation: true,
     showFullscreenLyrics: true,
@@ -66,6 +66,7 @@ export const usePlayerStore = defineStore('player', {
   }),
 
   getters: {
+    spectrumActive: state => state.enableAudioContext && state.showSpectrum,
     effectiveCoverRotation: state => state.fullscreenCoverShape === 'vinyl' || state.fullscreenCoverRotation,
     effectiveCoverBorder: state => state.fullscreenCoverShape !== 'vinyl' && state.fullscreenCoverBorder,
     currentSong: (state) => {
@@ -708,9 +709,6 @@ export const usePlayerStore = defineStore('player', {
     setAudioContextEnabled(enabled: boolean) {
       this.enableAudioContext = enabled
       getAudioPlayer().setAudioContextEnabled(enabled)
-      if (!enabled && this.showSpectrum) {
-        this.showSpectrum = false
-      }
     },
 
     setFullscreen(value: boolean) {

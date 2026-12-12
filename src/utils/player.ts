@@ -1,11 +1,24 @@
 import type { SongLoudness } from '@/types/core'
 
-export function trackGain(loudness?: SongLoudness | null) {
+export const normalizationLimits = {
+  targetLufs: -18,
+  peakDb: -1,
+  maxBoostDb: 6,
+} as const
+
+function calculateNormalization(loudness?: SongLoudness | null) {
   if (!loudness || !Number.isFinite(loudness.integratedLufs) || !Number.isFinite(loudness.truePeakDb))
-    return 1
-  // 目标 -18 LUFS，预留 1 dB 真峰值余量，最多提升 6 dB。
-  const db = Math.min(-18 - loudness.integratedLufs, -1 - loudness.truePeakDb, 6)
-  return 10 ** (db / 20)
+    return null
+  const { targetLufs, peakDb, maxBoostDb } = normalizationLimits
+  const desiredDb = targetLufs - loudness.integratedLufs
+  const headroomDb = peakDb - loudness.truePeakDb
+  const gainDb = Math.min(desiredDb, headroomDb, maxBoostDb)
+  return { ...loudness, desiredDb, headroomDb, gainDb }
+}
+
+export function trackGain(loudness?: SongLoudness | null) {
+  const normalization = calculateNormalization(loudness)
+  return normalization ? 10 ** (normalization.gainDb / 20) : 1
 }
 
 type PlayerEventType
@@ -26,7 +39,7 @@ export class AudioPlayer {
   private audioEvents = new AbortController()
   private audioContext: AudioContext | null = null
   private gainNode: GainNode | null = null
-  private songGain = 1
+  private loudness: SongLoudness | null = null
   private normalize = false
   private analyser: AnalyserNode | null = null
   private sourceNode: MediaElementAudioSourceNode | null = null
@@ -63,7 +76,7 @@ export class AudioPlayer {
       return
     const gain = this.gainNode.gain
     const now = this.audioContext.currentTime
-    const target = this.normalize ? this.songGain : 1
+    const target = this.normalize ? trackGain(this.loudness) : 1
     const current = gain.value
     gain.cancelScheduledValues(now)
     gain.setValueAtTime(smooth ? current : target, now)
@@ -77,7 +90,7 @@ export class AudioPlayer {
   }
 
   setSongLoudness(loudness?: SongLoudness | null) {
-    this.songGain = trackGain(loudness)
+    this.loudness = loudness ?? null
     this.applyGain()
   }
 
@@ -226,6 +239,19 @@ export class AudioPlayer {
 
   setVolume(volume: number) {
     this.audio.volume = Math.max(0, Math.min(1, volume))
+  }
+
+  getPlaybackInfo() {
+    const url = this.urls[this.urlIndex]
+    return {
+      url,
+      contextState: this.audioContext?.state,
+      sampleRate: this.audioContext?.sampleRate,
+      normalization: url ? calculateNormalization(this.loudness) : null,
+      appliedDb: url && this.gainNode ? 20 * Math.log10(this.gainNode.gain.value) : 0,
+      volume: this.audio.muted ? 0 : this.audio.volume,
+      failed: !!this.audio.error,
+    }
   }
 
   get currentTime(): number {
