@@ -1,3 +1,13 @@
+import type { SongLoudness } from '@/types/core'
+
+export function trackGain(loudness?: SongLoudness | null) {
+  if (!loudness || !Number.isFinite(loudness.integratedLufs) || !Number.isFinite(loudness.truePeakDb))
+    return 1
+  // 目标 -18 LUFS，预留 1 dB 真峰值余量，最多提升 6 dB。
+  const db = Math.min(-18 - loudness.integratedLufs, -1 - loudness.truePeakDb, 6)
+  return 10 ** (db / 20)
+}
+
 type PlayerEventType
   = | 'play'
     | 'pause'
@@ -13,7 +23,11 @@ type PlayerEventCallback = (...args: any[]) => void
 
 export class AudioPlayer {
   private audio: HTMLAudioElement
+  private audioEvents = new AbortController()
   private audioContext: AudioContext | null = null
+  private gainNode: GainNode | null = null
+  private songGain = 1
+  private normalize = false
   private analyser: AnalyserNode | null = null
   private sourceNode: MediaElementAudioSourceNode | null = null
   private listeners = new Map<PlayerEventType, Set<PlayerEventCallback>>()
@@ -36,48 +50,100 @@ export class AudioPlayer {
     this.sourceNode = this.audioContext.createMediaElementSource(this.audio)
     this.analyser = this.audioContext.createAnalyser()
     this.analyser.fftSize = 256
-    this.sourceNode.connect(this.analyser)
+    this.gainNode = this.audioContext.createGain()
+    this.applyGain()
+    this.sourceNode.connect(this.gainNode)
+    this.gainNode.connect(this.analyser)
     this.analyser.connect(this.audioContext.destination)
     this.frequencyData = new Uint8Array(this.analyser.frequencyBinCount)
+  }
+
+  private applyGain(smooth = false) {
+    if (!this.gainNode || !this.audioContext)
+      return
+    const gain = this.gainNode.gain
+    const now = this.audioContext.currentTime
+    const target = this.normalize ? this.songGain : 1
+    const current = gain.value
+    gain.cancelScheduledValues(now)
+    gain.setValueAtTime(smooth ? current : target, now)
+    if (smooth)
+      gain.linearRampToValueAtTime(target, now + 0.2)
+  }
+
+  setNormalization(enabled: boolean) {
+    this.normalize = enabled
+    this.applyGain(!this.audio.paused)
+  }
+
+  setSongLoudness(loudness?: SongLoudness | null) {
+    this.songGain = trackGain(loudness)
+    this.applyGain()
   }
 
   setAudioContextEnabled(enabled: boolean) {
     this.audioContextEnabled = enabled
     if (!enabled && this.audioContext) {
-      this.audioContext.close()
+      // 已绑定 Web Audio 的元素不能再次绑定，关闭时换回原生播放。
+      const previous = this.audio
+      const { src, volume, currentTime, paused } = previous
+      this.audioEvents.abort()
+      this.audioEvents = new AbortController()
+      previous.pause()
+      previous.removeAttribute('src')
+      previous.load()
+      void this.audioContext.close()
       this.audioContext = null
+      this.gainNode = null
       this.sourceNode = null
       this.analyser = null
       this.frequencyData = null
+      this.audio = new Audio()
+      this.audio.crossOrigin = 'anonymous'
+      this.audio.volume = volume
+      this.bindAudioEvents()
+      if (src) {
+        this.audio.src = src
+        this.audio.currentTime = currentTime
+        if (!paused)
+          void this.play().catch(() => {})
+      }
+    }
+    else if (enabled && !this.audio.paused) {
+      this.initAudioContext()
+      void this.audioContext?.resume()
     }
   }
 
   private bindAudioEvents() {
-    this.audio.addEventListener('play', () => this.emit('play'))
-    this.audio.addEventListener('pause', () => this.emit('pause'))
-    this.audio.addEventListener('ended', () => this.emit('ended'))
-    this.audio.addEventListener('canplay', () => this.emit('canplay'))
+    const listen = (event: keyof HTMLMediaElementEventMap, callback: () => void) => {
+      this.audio.addEventListener(event, callback, { signal: this.audioEvents.signal })
+    }
+    listen('play', () => this.emit('play'))
+    listen('pause', () => this.emit('pause'))
+    listen('ended', () => this.emit('ended'))
+    listen('canplay', () => this.emit('canplay'))
 
-    this.audio.addEventListener('timeupdate', () => {
+    listen('timeupdate', () => {
       this.emit('timeupdate', this.audio.currentTime)
       this.emitBufferUpdate()
     })
 
-    this.audio.addEventListener('durationchange', () => {
+    listen('durationchange', () => {
       if (this.audio.duration && Number.isFinite(this.audio.duration)) {
         this.emit('durationchange', this.audio.duration)
       }
     })
 
-    this.audio.addEventListener('waiting', () => {
+    listen('waiting', () => {
       this.emit('loading', true)
     })
 
-    this.audio.addEventListener('playing', () => {
+    listen('playing', () => {
       this.emit('loading', false)
     })
 
-    this.audio.addEventListener('error', () => {
+    listen('error', () => {
       // 尝试下一个 URL
       if (this.urlIndex < this.urls.length - 1) {
         const revision = this.playRevision
@@ -89,7 +155,7 @@ export class AudioPlayer {
           if (revision === this.playRevision)
             this.play().catch(() => {})
         }
-        this.audio.addEventListener('canplay', onCanPlay)
+        listen('canplay', onCanPlay)
       }
       else {
         this.emit('error', new Error(this.audio.error?.message || 'Audio load error'))
@@ -145,6 +211,7 @@ export class AudioPlayer {
 
   resetSource() {
     this.pause()
+    this.setSongLoudness()
     this.urls = []
     this.urlIndex = 0
     this.audio.removeAttribute('src')
@@ -208,6 +275,7 @@ export class AudioPlayer {
   }
 
   destroy() {
+    this.audioEvents.abort()
     this.audio.pause()
     this.audio.src = ''
     this.listeners.clear()

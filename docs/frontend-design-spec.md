@@ -122,7 +122,8 @@ notice store 将状态分为 `readKeys`（已读）和 `promptedKeys`（重要�
 ### 8.1 声音引擎（`utils/player.ts`）
 
 - 封装单个 `HTMLAudioElement`（`crossOrigin: anonymous`）。
-- 可选 Web Audio 频谱：`AudioContext` + `AnalyserNode`（fftSize 256），供 `PlayerSpectrum`。
+- Web Audio 链路为媒体元素 → `GainNode` → `AnalyserNode`（fftSize 256）→ 输出。频谱使用补偿后的信号。
+- 单曲音量平衡默认关闭，依赖 AudioContext。开启时根据媒体接口返回的整曲响度和真实峰值计算固定增益，目标 -18 LUFS，峰值上限 -1 dBTP，最大提升 6 dB。缺少数据时使用单位增益。切歌重置补偿，切换音质与备用源沿用同一首的测量值，用户音量独立保存。
 - 自定义事件 `on/off/emit`（play/pause/ended/error/bufferupdate/loading 等）。
 - **多 URL 故障切换**：`loadSong(urls)`，当前 URL 出错自动尝试下一个。
 - 全局单例 `getAudioPlayer()`。

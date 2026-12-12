@@ -27,6 +27,7 @@ export const usePlayerStore = defineStore('player', {
     showSpectrum: false,
     spectrumSettings: createSpectrumSettings(),
     enableAudioContext: true,
+    normalizeVolume: false,
     enableMediaSession: true,
     showTranslation: true,
     showFullscreenLyrics: true,
@@ -146,6 +147,7 @@ export const usePlayerStore = defineStore('player', {
 
     initPlayer() {
       const player = getAudioPlayer()
+      player.setNormalization(this.normalizeVolume)
       player.setVolume(this.volume)
       player.setAudioContextEnabled(this.enableAudioContext)
 
@@ -271,6 +273,7 @@ export const usePlayerStore = defineStore('player', {
         })
         if (requestId !== this.playbackRequestId || this.checkSleepTimer())
           return
+        player.setSongLoudness(data.loudness)
         this.currentMediaItems = parseSongMediaResponse(data)
         this.availableQualities = getAvailableQualities(this.currentMediaItems)
       }
@@ -697,6 +700,11 @@ export const usePlayerStore = defineStore('player', {
       }
     },
 
+    setNormalization(enabled: boolean) {
+      this.normalizeVolume = enabled
+      getAudioPlayer().setNormalization(enabled)
+    },
+
     setAudioContextEnabled(enabled: boolean) {
       this.enableAudioContext = enabled
       getAudioPlayer().setAudioContextEnabled(enabled)
@@ -802,6 +810,7 @@ export const usePlayerStore = defineStore('player', {
       'showSpectrum',
       'spectrumSettings',
       'enableAudioContext',
+      'normalizeVolume',
       'enableMediaSession',
       'showTranslation',
       'showFullscreenLyrics',

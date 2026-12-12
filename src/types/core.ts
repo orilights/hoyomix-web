@@ -211,7 +211,13 @@ export interface SongMediaItemResponse {
   url: string
 }
 
+export interface SongLoudness {
+  integratedLufs: number
+  truePeakDb: number
+}
+
 export interface SongMediaResponse {
+  loudness?: SongLoudness | null
   medias: SongMediaItemResponse[]
 }
 

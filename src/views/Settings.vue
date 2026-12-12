@@ -45,7 +45,8 @@ async function clearImageCache() {
   else
     toast.error(imageCacheError.value || t('Settings.failed_to_clear_image_cache_please_try_again_later'))
 }
-const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, playerBarTheme, mobileFullscreenLayout, fullscreenCoverShape, effectiveCoverRotation, effectiveCoverBorder, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
+const { quality, enableAudioContext, normalizeVolume, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, playerBarTheme, mobileFullscreenLayout, fullscreenCoverShape, effectiveCoverRotation, effectiveCoverBorder, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
+const normalizationActive = computed(() => enableAudioContext.value && normalizeVolume.value)
 const { fullscreenBackgroundStyle, lyricsFontSize, lyricsFontWeight, lyricsOffset, lyricsPerspective, songQueueAddBehavior } = storeToRefs(player)
 const { user, isLoggedIn } = storeToRefs(auth)
 
@@ -636,6 +637,29 @@ onMounted(() => {
               </div>
             </div>
           </section>
+
+          <div>
+            <div class="font-bold text-lg mb-2">
+              {{ t('Settings.volume_normalization') }}
+            </div>
+            <div class="flex items-center gap-3">
+              <button
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                :class="normalizationActive ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
+                role="switch"
+                :aria-label="t('Settings.volume_normalization')"
+                :disabled="!enableAudioContext"
+                :aria-checked="normalizationActive"
+                @click="player.setNormalization(!normalizeVolume)"
+              >
+                <span
+                  class="pointer-events-none inline-block size-5 rounded-full bg-white shadow ring-0 transition-transform duration-200"
+                  :class="normalizationActive ? 'translate-x-5' : 'translate-x-0'"
+                />
+              </button>
+              <span class="text-sm text-gray-600 dark:text-gray-400">{{ normalizationActive ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+            </div>
+          </div>
 
           <div>
             <div class="font-bold text-lg mb-2">
