@@ -187,7 +187,7 @@ onMounted(() => {
   <div>
     <PageHeader :title="t('DesktopSidebar.settings')" :subtitle="t('Settings.a_few_settings_you_may_find_useful')" />
 
-    <nav :aria-label="t('Settings.settings_categories')" class="sticky top-4 z-[9] w-max max-w-full rounded-2xl border border-white/70 dark:border-gray-700/70 bg-white/70 dark:bg-[var(--theme-surface)]/70 p-1.5 backdrop-blur-xl">
+    <nav :aria-label="t('Settings.settings_categories')" class="sticky top-4 z-[9] w-max max-w-full rounded-2xl border border-gray-300/80 dark:border-gray-700/70 bg-white/90 dark:bg-[var(--theme-surface)]/70 p-1.5 shadow-md dark:shadow-none backdrop-blur-xl">
       <div class="flex gap-1 overflow-x-auto">
         <RouterLink
           v-for="section in settingsSections"
@@ -787,7 +787,9 @@ onMounted(() => {
             <div>
               {{ t('Settings.current_version') }}<span>v{{ appVersion }}</span>
               <span class="border rounded-md px-1 py-0.5 text-sm text-green-700 dark:text-green-400 ml-2">{{ t('Settings.beta') }}</span>
-              <span class="border rounded-md px-1 py-0.5 text-sm text-red-700 dark:text-red-400 ml-2">{{ t('Settings.built_on', { p0: buildTime }) }}</span>
+            </div>
+            <div class="mt-2">
+              {{ t('Settings.built_on', { p0: buildTime }) }}
             </div>
             <div class="mt-2 flex gap-2">
               <AppButton @click="$router.push({ name: 'Feedback' })">

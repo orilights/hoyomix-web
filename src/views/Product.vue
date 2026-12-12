@@ -165,15 +165,15 @@ watch(product, (val) => {
           {{ getProductName(product) }}
         </div>
         <div class="mt-2 md:mt-6">
-          <span class="text-gray-500 dark:text-gray-400">{{ t('SongList.album') }}</span>
+          <span class="mr-1 text-gray-500 dark:text-gray-400">{{ t('SongList.album') }}</span>
           <span>
             {{ formatNumber(albumsFiltered.length) }}
           </span>
-          <span class="ml-4 text-gray-500 dark:text-gray-400">{{ t('SongList.song') }}</span>
+          <span class="ml-4 mr-1 text-gray-500 dark:text-gray-400">{{ t('SongList.song') }}</span>
           <span>
             {{ formatNumber(sumBy(albumsFiltered, (i) => i.songCount)) }}
           </span>
-          <span class="ml-4 text-gray-500 dark:text-gray-400">{{ t('SongList.duration') }}</span>
+          <span class="ml-4 mr-1 text-gray-500 dark:text-gray-400">{{ t('SongList.duration') }}</span>
           <span>
             {{ formatDuration(sumBy(albumsFiltered, (i) => Number(i.totalDuration))) }}
           </span>
