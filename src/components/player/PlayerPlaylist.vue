@@ -12,7 +12,7 @@ import { getShuffleQueueIds } from '@/utils/shuffle'
 
 const player = usePlayerStore()
 const auth = useAuthStore()
-const { playlist, currentIndex, showPlaylist, isFullscreen, playMode, shuffleState } = storeToRefs(player)
+const { playlist, currentIndex, showPlaylist, playMode, shuffleState } = storeToRefs(player)
 const isShuffle = computed(() => playMode.value === 'shuffle')
 const displayedPlaylist = computed(() => {
   const entries = playlist.value.map((song, index) => ({ song, index, key: `${song.songId}:${index}` }))
@@ -89,13 +89,12 @@ function clearAll() {
   <Transition name="player-panel">
     <div
       v-show="showPlaylist"
-      class="player-sheet fixed inset-0 z-80 flex justify-end pb-[72px]"
+      class="player-sheet queue-sheet fixed inset-0 z-80 flex justify-end"
       @click.self="showPlaylist = false"
     >
       <div
         ref="queuePanel"
-        class="queue-panel player-sheet-panel w-full max-w-md h-full flex flex-col shadow-2xl border-l border-white/10"
-        :class="{ 'queue-panel-fullscreen': isFullscreen }"
+        class="queue-panel player-sheet-panel w-full max-w-md h-full flex flex-col shadow-2xl"
         @click.stop
       >
         <div
@@ -219,8 +218,13 @@ function clearAll() {
 
 <style scoped>
 @media (min-width: 768px) {
-  .queue-panel-fullscreen {
-    --player-panel-opacity: 20%;
+  .queue-sheet {
+    --queue-gap: 12px;
+    padding: var(--queue-gap) var(--queue-gap) calc(72px + var(--queue-gap));
+  }
+
+  .queue-panel {
+    overflow: hidden;
   }
 }
 
@@ -246,7 +250,7 @@ function clearAll() {
 }
 .player-panel-enter-from > .queue-panel,
 .player-panel-leave-to > .queue-panel {
-  transform: translateX(100%);
+  transform: translateX(calc(100% + var(--queue-gap, 0px)));
 }
 </style>
 

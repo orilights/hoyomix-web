@@ -1,10 +1,21 @@
 .player-popup-menu,
 .player-sheet-panel {
-  background-color: rgb(17 24 39 / var(--player-panel-opacity, 65%));
+  background-color: rgb(17 24 39 / 65%);
   backdrop-filter: blur(24px);
 }
 
+.player-popup-menu,
+.queue-panel {
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 20%);
+}
+
 @media (max-width: 767px) {
+  .queue-panel {
+    border: 0;
+    border-left: 1px solid rgb(255 255 255 / 10%);
+  }
+
   .player-sheet {
     align-items: flex-end;
     padding-bottom: 0;

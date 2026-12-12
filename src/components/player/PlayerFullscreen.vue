@@ -1085,8 +1085,6 @@ function onHeaderTouchEnd(cancelled = false) {
 .player-popup-menu {
   width: 216px;
   max-width: calc(100vw - 16px);
-  border-radius: 12px;
-  border: 1px solid rgb(255 255 255 / 20%);
   padding: 6px;
   color: white;
   box-shadow: 0 20px 25px -5px rgb(0 0 0 / 10%), 0 8px 10px -6px rgb(0 0 0 / 10%);
