@@ -320,6 +320,10 @@ function openEditCredits() {
 function openEditVideo() {
   if (!auth.requireLogin())
     return
+  if (isSongLoading.value || isSongError.value || songInfo.value?.id !== musicId.value) {
+    toast.error(t('Music.song_details_are_still_loading_please_try_again_shortly'))
+    return
+  }
   showEditVideoDialog.value = true
 }
 
@@ -563,6 +567,7 @@ function refreshSongInfo() {
 
       <SongVideoEditDialog
         v-model="showEditVideoDialog"
+        :game="productCode"
         :song-id="musicId"
         :tags="songInfo?.tags ?? []"
         @success="refreshSongInfo"

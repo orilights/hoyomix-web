@@ -4,6 +4,7 @@ import type { SongTag } from '@/types/song-tag'
 import type { VideoTagData } from '@/types/tag'
 import { t } from '@/i18n'
 import { formatDuration } from '@/utils'
+import { videoSourceName } from '@/utils/video-source'
 
 defineProps<{
   tags: TagInfo[]
@@ -11,16 +12,6 @@ defineProps<{
   maps?: SongMapInfo[]
   albumId?: number
 }>()
-
-const videoSourceMap: Record<string, string> = {
-  get web() {
-    return t('SongVideoEditDialog.official_website')
-  },
-  get mys() {
-    return t('SongVideoEditDialog.hoyolab_china')
-  },
-  bilibili: 'Bilibili',
-}
 
 function getVideoData(tagData: any): VideoTagData {
   return tagData as VideoTagData
@@ -32,10 +23,6 @@ function getFirstCover(videoData: VideoTagData): string {
       return source.coverUrl
   }
   return ''
-}
-
-function sourceName(source: string) {
-  return videoSourceMap[source] || source
 }
 
 function goSourceLink(url: string) {
@@ -122,7 +109,7 @@ function goSourceLink(url: string) {
               <img v-if="source.source === 'mys'" src="/images/icon/mys.png" class="w-4 h-4 object-contain rounded-full">
               <img v-else-if="source.source === 'bilibili'" src="/images/icon/bilibili.png" class="w-4 h-4 object-contain rounded-full">
               <LucideGlobe v-else class="w-4 h-4" />
-              <span>{{ sourceName(source.source) }}</span>
+              <span>{{ videoSourceName(source.source) }}</span>
               <template v-if="source.duration">
                 <span class="text-white/60">·</span>
                 <span>{{ formatDuration(source.duration) }}</span>

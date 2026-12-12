@@ -1,169 +1,98 @@
 <script setup lang="ts">
 import type { TagInfo } from '@/types/core'
+import type { LibraryVideo, VideoTagData } from '@/types/tag'
+import type { VideoLink } from '@/utils/video-links'
 import { toast } from 'vue-sonner'
 import { submitSongTagsEditApi } from '@/api/music'
+import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
 import { t } from '@/i18n'
+import { useAuthStore } from '@/store/auth'
+import { videoPatch } from '@/utils/video-links'
+import { videoSourceName } from '@/utils/video-source'
 
-const props = defineProps<{
-  songId: number
-  tags: TagInfo[]
-}>()
-
-const emit = defineEmits<{
-  success: []
-}>()
-
+const props = defineProps<{ songId: number, game: string, tags: TagInfo[] }>()
+const emit = defineEmits<{ success: [] }>()
 const visible = defineModel<boolean>({ required: true })
-
-const sourceOptions = [
-  { value: 'web', get label() {
-    return t('SongVideoEditDialog.official_website')
-  } },
-  { value: 'mys', get label() {
-    return t('SongVideoEditDialog.hoyolab_china')
-  } },
-  { value: 'bilibili', get label() {
-    return t('SongVideoEditDialog.bilibili')
-  } },
-]
-
-interface VideoSourceItem {
-  source: string
-  link: string
-  id: string
-  coverUrl: string | null
-  duration: number | null
-}
-
-interface SourceInput {
-  source: string
-  link: string
-  id: string
-  coverUrl: string
-  duration: string
-}
-
-interface PendingVideo {
-  title: string
-  sources: VideoSourceItem[]
-}
-
-// 当前歌曲已有的视频标签（tagType === 'video'）
-const existingVideos = computed(() => props.tags
-  .filter(t => t.tagType === 'video')
-  .map((t) => {
-    const data = t.tagData as { sources?: VideoSourceItem[] } | undefined
-    return { title: t.tagName, sources: data?.sources ?? [] }
-  }))
-
-const title = ref('')
-const sourceRows = ref<SourceInput[]>([])
-const pendingVideos = ref<PendingVideo[]>([])
+const auth = useAuthStore()
+const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingSongEditRequest(computed(() => props.songId), visible)
+const original = ref<VideoLink[]>([])
+const draft = ref<VideoLink[]>([])
+const target = ref<{ video?: VideoLink, index?: number }>()
+const deleting = ref<VideoLink>()
+const sourceTitles = ref(new Map<string, string>())
 const submitting = ref(false)
-
-function emptyRow(): SourceInput {
-  return { source: 'web', link: '', id: '', coverUrl: '', duration: '' }
-}
-
-watch(visible, (v) => {
-  if (!v)
-    return
-  title.value = ''
-  sourceRows.value = [emptyRow()]
-  pendingVideos.value = []
+const used = computed(() => new Set(draft.value.flatMap(v => v.sources.map(s => s.link))))
+const patch = computed(() => videoPatch(original.value, draft.value))
+const changed = computed(() => !!(patch.value.add?.length || patch.value.remove?.length))
+const error = computed(() => {
+  const titles = draft.value.map(v => v.title.trim())
+  if (titles.includes(''))
+    return t('SongVideoEditDialog.enter_a_video_title')
+  if (new Set(titles).size !== titles.length)
+    return t('SongVideoEditDialog.duplicate')
+  if (draft.value.some(v => !v.sources.length))
+    return t('SongVideoEditDialog.required')
+  if (used.value.size !== draft.value.reduce((n, v) => n + v.sources.length, 0))
+    return t('SongVideoEditDialog.duplicate_source')
+  return ''
 })
 
-function addSourceRow() {
-  sourceRows.value.push(emptyRow())
-}
+watch(visible, (open) => {
+  deleting.value = undefined
+  target.value = undefined
+  original.value = open
+    ? props.tags.filter(tag => tag.tagType === 'video').map(tag => ({
+        title: tag.tagName,
+        sources: (tag.tagData as VideoTagData | undefined)?.sources ?? [],
+      }))
+    : []
+  sourceTitles.value = new Map(original.value.flatMap(v => v.sources.map(s => [s.link, v.title] as const)))
+  draft.value = original.value.map(v => ({ title: v.title, sources: [...v.sources] }))
+}, { flush: 'sync' })
 
-function removeSourceRow(index: number) {
-  sourceRows.value.splice(index, 1)
-}
-
-function sourceLabel(source: string) {
-  return sourceOptions.find(o => o.value === source)?.label ?? source
-}
-
-function selectExistingVideo(vTitle: string) {
-  title.value = vTitle
-}
-
-function addToPending() {
-  const videoTitle = title.value.trim()
-  if (!videoTitle) {
-    toast.error(t('SongVideoEditDialog.enter_a_video_title'))
+function selectVideo(item: LibraryVideo) {
+  if (!target.value || used.value.has(item.link))
     return
-  }
-  const validSources: VideoSourceItem[] = sourceRows.value
-    .filter(s => s.link.trim() && s.id.trim())
-    .map((s) => {
-      const duration = Number(s.duration)
-      return {
-        source: s.source,
-        link: s.link.trim(),
-        id: s.id.trim(),
-        coverUrl: s.coverUrl.trim() || null,
-        duration: s.duration.trim() && Number.isFinite(duration) ? duration : null,
-      }
-    })
-  if (!validSources.length) {
-    toast.error(t('SongVideoEditDialog.add_at_least_one_source_link_and_id_are'))
-    return
-  }
-  pendingVideos.value.push({ title: videoTitle, sources: validSources })
-  title.value = ''
-  sourceRows.value = [emptyRow()]
+  const { video, index } = target.value
+  const { source, link, id, coverUrl, duration } = item
+  sourceTitles.value.set(link, item.title)
+  const row = { source, link, id, coverUrl, duration }
+  if (!video)
+    draft.value.push({ title: item.title, sources: [row] })
+  else if (index === undefined)
+    video.sources.push(row)
+  else
+    video.sources[index] = row
+  target.value = undefined
 }
 
-function removePending(index: number) {
-  pendingVideos.value.splice(index, 1)
-}
-
-// 合并来源（按 source + link 去重，支持给已有视频追加来源）
-function mergeSources(base: VideoSourceItem[], add: VideoSourceItem[]): VideoSourceItem[] {
-  const seen = new Set<string>()
-  const merged: VideoSourceItem[] = []
-  for (const s of [...base, ...add]) {
-    const key = `${s.source}|${s.link}`
-    if (seen.has(key))
-      continue
-    seen.add(key)
-    merged.push(s)
-  }
-  return merged
-}
-
-const canSubmit = computed(() => pendingVideos.value.length > 0 && !submitting.value)
-
-function close() {
-  visible.value = false
+function removeVideo() {
+  draft.value = draft.value.filter(v => v !== deleting.value)
+  deleting.value = undefined
 }
 
 async function submit() {
-  if (!pendingVideos.value.length || submitting.value)
+  if (!changed.value || error.value || submitting.value || blocked.value)
     return
+  const songId = props.songId
+  const userId = auth.user?.id
+  const changes = patch.value
   submitting.value = true
   try {
-    const add = pendingVideos.value.map((v) => {
-      const existing = existingVideos.value.find(e => e.title === v.title)
-      const sources = existing ? mergeSources(existing.sources, v.sources) : v.sources
-      return {
-        tagType: 'video',
-        tagName: v.title,
-        tagData: JSON.stringify({ sources }),
-      }
-    })
-    const res = await submitSongTagsEditApi(props.songId, { add })
-    if (res.directApproved)
-      toast.success(t('SongVideoEditDialog.video_links_updated'))
-    else
-      toast.success(t('SongCreditsEditDialog.request_submitted_for_review'))
-    close()
+    if (!await checkBeforeSubmit())
+      return
+    const result = await submitSongTagsEditApi(songId, changes)
+    if (props.songId !== songId || auth.user?.id !== userId)
+      return
+    toast.success(result.directApproved ? t('SongVideoEditDialog.video_links_updated') : t('SongCreditsEditDialog.request_submitted_for_review'))
+    visible.value = false
     emit('success')
   }
-  catch (error) {
-    toast.error(error instanceof Error ? error.message : t('SongCreditsEditDialog.submission_failed'))
+  catch (e) {
+    if (props.songId !== songId || auth.user?.id !== userId)
+      return
+    void retryCheck()
+    toast.error(e instanceof Error ? e.message : t('SongCreditsEditDialog.submission_failed'))
   }
   finally {
     submitting.value = false
@@ -172,175 +101,74 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog v-model="visible" :close-on-click-overlay="false" size="md">
-    <template #title>
-      {{ t('SongVideoEditDialog.edit_video_links') }}
-    </template>
-
-    <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-      <div class="px-3 py-2 rounded-lg bg-orange-100 text-orange-600 text-xs leading-relaxed">
-        {{ t('SongVideoEditDialog.changes_take_effect_after_review_only_one_pending_request') }}
-      </div>
-
-      <div v-if="existingVideos.length">
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-          {{ t('SongVideoEditDialog.current_videos') }}
-        </p>
-        <div class="space-y-1">
-          <div v-for="v in existingVideos" :key="v.title" class="px-2 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-800 text-sm">
-            <div class="flex items-center gap-2">
-              <LucideVideo class="size-4 text-gray-400 shrink-0" />
-              <span class="truncate flex-1">{{ v.title }}</span>
-              <button
-                type="button"
-                class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:dark:text-blue-400 shrink-0 cursor-pointer"
-                @click="selectExistingVideo(v.title)"
-              >
-                {{ t('SongVideoEditDialog.add_source') }}
-              </button>
-            </div>
-            <div v-if="v.sources.length" class="flex flex-wrap gap-1 mt-1 pl-6">
-              <span
-                v-for="(s, si) in v.sources"
-                :key="si"
-                class="px-1.5 py-0.5 bg-black/5 dark:bg-white/5 rounded text-xs text-gray-500 dark:text-gray-400"
-              >
-                {{ sourceLabel(s.source) }}
+  <AppDialog v-model="visible" :close-on-click-overlay="false" size="lg" :title="t('SongVideoEditDialog.edit_video_links')">
+    <div class="p-4 space-y-3 max-h-[min(65vh,calc(100dvh-11rem))] overflow-y-auto overscroll-contain">
+      <PendingEditRequestNotice :pending-request="pendingRequest" :checking="checking" :check-error="checkError" @retry="retryCheck()" />
+      <p class="text-sm text-gray-600 dark:text-gray-300">
+        {{ t('SongVideoEditDialog.source_hint') }}
+      </p>
+      <fieldset :disabled="blocked || submitting" class="space-y-3 min-w-0">
+        <section v-for="(video, i) in draft" :key="i" class="rounded-xl border border-gray-500/20 p-3 space-y-3">
+          <div class="flex items-center gap-2">
+            <input v-model="video.title" class="flex-1 min-w-0 bg-gray-500/10 rounded-lg px-3 py-2 text-sm" :aria-label="t('SongVideoEditDialog.video_title')" :placeholder="t('SongVideoEditDialog.enter_video_title')">
+            <AppButton variant="danger" icon-only :aria-label="t('SongVideoEditDialog.delete')" @click="deleting = video">
+              <LucideTrash2 class="size-4" />
+            </AppButton>
+          </div>
+          <div v-for="(s, j) in video.sources" :key="s.link + j" class="flex flex-wrap items-center gap-2 text-sm">
+            <a :href="s.link" target="_blank" rel="noopener noreferrer" class="flex flex-1 min-w-32 gap-2 items-center hover:text-blue-500">
+              <LazyImg v-if="s.coverUrl" :src="s.coverUrl" referrerpolicy="no-referrer" alt="" class="w-16 aspect-video rounded-md" />
+              <span class="min-w-0">
+                <span class="flex items-center gap-1">{{ videoSourceName(s.source) }} <span class="truncate text-xs opacity-65">{{ s.id }}</span> <LucideExternalLink class="size-3" /></span>
+                <span class="block truncate text-xs opacity-65" :title="sourceTitles.get(s.link)">{{ sourceTitles.get(s.link) || s.id }}</span>
               </span>
+            </a>
+            <div class="flex gap-1 ml-auto">
+              <AppButton size="sm" @click="target = { video, index: j }">
+                {{ t('SongVideoEditDialog.replace') }}
+              </AppButton>
+              <AppButton size="sm" variant="ghost" :disabled="video.sources.length === 1" @click="video.sources.splice(j, 1)">
+                {{ t('SongRegionEditDialog.remove') }}
+              </AppButton>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ t('SongVideoEditDialog.video_title') }}<span class="text-red-500">*</span>
-        </label>
-        <input
-          v-model="title"
-          type="text"
-          :placeholder="t('SongVideoEditDialog.enter_video_title')"
-          class="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-        >
-      </div>
-
-      <div>
-        <div class="flex items-center justify-between mb-1.5">
-          <p class="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {{ t('SongVideoEditDialog.source') }}
-          </p>
-          <button
-            type="button"
-            class="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:dark:text-blue-400 cursor-pointer flex items-center gap-0.5"
-            @click="addSourceRow"
-          >
-            <LucidePlus class="size-3.5" />{{ t('SongVideoEditDialog.add_source') }}
-          </button>
-        </div>
-
-        <div class="space-y-2">
-          <div
-            v-for="(row, i) in sourceRows"
-            :key="i"
-            class="p-2 rounded-lg border border-gray-100 dark:border-gray-700 space-y-2"
-          >
-            <div class="flex items-center gap-2">
-              <select
-                v-model="row.source"
-                class="flex-1 px-2 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-              >
-                <option v-for="o in sourceOptions" :key="o.value" :value="o.value">
-                  {{ o.label }}
-                </option>
-              </select>
-              <button
-                type="button"
-                class="text-xs text-red-500 hover:text-red-600 hover:dark:text-red-400 shrink-0 cursor-pointer"
-                @click="removeSourceRow(i)"
-              >
-                {{ t('SongVideoEditDialog.delete') }}
-              </button>
-            </div>
-            <input
-              v-model="row.link"
-              type="text"
-              :placeholder="t('SongVideoEditDialog.video_url')"
-              class="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            >
-            <input
-              v-model="row.id"
-              type="text"
-              placeholder="ID"
-              class="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            >
-            <input
-              v-model="row.coverUrl"
-              type="text"
-              :placeholder="t('SongVideoEditDialog.cover_url')"
-              class="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            >
-            <input
-              v-model="row.duration"
-              type="text"
-              :placeholder="t('SongVideoEditDialog.duration_in_seconds_optional')"
-              class="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            >
-          </div>
-        </div>
-      </div>
-
-      <AppButton
-        type="button"
-        class="w-full"
-        @click="addToPending"
-      >
-        <LucideListPlus class="size-4" />{{ t('SongVideoEditDialog.add_to_pending_list') }}
-      </AppButton>
-
-      <div v-if="pendingVideos.length">
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-          {{ t('SongVideoEditDialog.pending_submission') }}
-        </p>
-        <div class="space-y-1">
-          <div
-            v-for="(v, i) in pendingVideos"
-            :key="i"
-            class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-sm"
-          >
-            <span class="truncate flex-1">{{ v.title }}</span>
-            <span class="text-xs text-gray-500 dark:text-gray-400 shrink-0">{{ t('SongVideoEditDialog.source_alternate', { p0: v.sources.length }, Number(v.sources.length)) }}</span>
-            <button
-              type="button"
-              class="text-xs text-red-500 hover:text-red-600 hover:dark:text-red-400 shrink-0 cursor-pointer"
-              @click="removePending(i)"
-            >
-              {{ t('SongRegionEditDialog.remove') }}
-            </button>
-          </div>
-        </div>
-      </div>
+          <AppButton size="sm" variant="ghost" @click="target = { video }">
+            <LucidePlus class="size-4" />{{ t('SongVideoEditDialog.add_source') }}
+          </AppButton>
+        </section>
+        <AppButton class="w-full" @click="target = {}">
+          <LucidePlus class="size-4" />{{ t('SongVideoEditDialog.link') }}
+        </AppButton>
+      </fieldset>
+      <p v-if="error" role="alert" class="text-sm text-red-500">
+        {{ error }}
+      </p>
     </div>
-
     <template #footer>
-      <div class="px-6 py-4 flex items-center justify-end gap-2">
-        <AppButton
-          type="button"
-          @click="close"
-        >
+      <div class="px-5 py-3 flex justify-end gap-2">
+        <AppButton @click="visible = false">
           {{ t('AlbumPickerDialog.cancel') }}
         </AppButton>
-        <AppButton
-          type="button"
-          variant="primary"
-          :disabled="!canSubmit"
-          @click="submit"
-        >
-          <LucideLoader2 v-if="submitting" class="size-4 animate-spin" />
+        <AppButton variant="primary" :disabled="!changed || !!error || submitting || blocked" @click="submit">
           {{ submitting ? t('SongCreditsEditDialog.submitting') : t('SongCreditsEditDialog.submit_request') }}
         </AppButton>
       </div>
     </template>
   </AppDialog>
+  <SongVideoPicker v-if="target" :game="game" :used="used" @close="target = undefined" @select="selectVideo" />
+  <AppDialog :model-value="!!deleting" :title="t('SongVideoEditDialog.delete_link')" @update:model-value="deleting = undefined">
+    <p class="p-5 break-words">
+      {{ deleting?.title }}
+    </p>
+    <template #footer>
+      <div class="px-5 py-3 flex justify-end gap-2">
+        <AppButton @click="deleting = undefined">
+          {{ t('AlbumPickerDialog.cancel') }}
+        </AppButton>
+        <AppButton variant="danger" @click="removeVideo">
+          {{ t('SongVideoEditDialog.delete') }}
+        </AppButton>
+      </div>
+    </template>
+  </AppDialog>
 </template>
-
-<style scoped>
-</style>

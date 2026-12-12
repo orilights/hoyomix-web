@@ -3,7 +3,8 @@ import type { EditRequestParams } from '@/types/edit-request'
 import type { SearchType } from '@/types/search'
 
 import type { SongTagSongsParams } from '@/types/song-tag'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import type { VideoFilter } from '@/types/tag'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getCommentRepliesApi, getCommentThreadsApi } from '@/api/comment'
 import { getEmoticonsApi } from '@/api/emoticon'
 import { getChangelog, getNotice } from '@/api/misc'
@@ -40,6 +41,8 @@ import {
   getSearchApi,
   getSearchPageApi,
   getSongInfoApi,
+  getVideosApi,
+  getVideoSourcesApi,
   getWordLyricsApi,
   removeAlbumFavoriteApi,
   updatePlaylistCollectionApi,
@@ -501,5 +504,25 @@ export function useSongTagSongsQuery(code: Ref<string>, params: Ref<SongTagSongs
 export function useSongTagPlaybackQuery() {
   return useMutation({
     mutationFn: ({ code, ...params }: Omit<SongTagSongsParams, 'page'> & { code: string }) => getAllSongTagSongsApi(code, params),
+  })
+}
+
+export function useVideoSourcesQuery() {
+  const auth = useAuthStore()
+  return useQuery({
+    queryKey: computed(() => ['videoSources', auth.user?.id]),
+    queryFn: getVideoSourcesApi,
+    enabled: computed(() => auth.isLoggedIn),
+  })
+}
+
+export function useVideosQuery(filter: Ref<VideoFilter>, enabled: Ref<boolean>) {
+  const auth = useAuthStore()
+  return useInfiniteQuery({
+    queryKey: computed(() => ['videos', auth.user?.id, filter.value] as const),
+    queryFn: ({ queryKey, pageParam }) => getVideosApi(queryKey[2], pageParam),
+    enabled: computed(() => enabled.value && auth.isLoggedIn),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => last.items.length && pages.length * 20 < last.total ? pages.length + 1 : undefined,
   })
 }

@@ -4,9 +4,19 @@ import type { EditRequestDetail, EditRequestList, EditRequestParams } from '@/ty
 
 import type { SearchPageResponse, SearchResponse, SearchType } from '@/types/search'
 
+import type { LibraryVideo, VideoFilter, VideoLibrarySource } from '@/types/tag'
 import { apiBase } from '@/constants'
 import { fetchJson, fetchJsonMutation, NotFoundError } from '@/utils/fetch'
 import { isWordLyrics } from '@/utils/word-lyrics'
+
+export function getVideoSourcesApi() {
+  return fetchJson<{ items: VideoLibrarySource[] }>(`${apiBase}/videos/sources`)
+}
+
+export function getVideosApi(filter: VideoFilter, page: number) {
+  const query = new URLSearchParams({ ...filter, page: String(page), limit: '20' })
+  return fetchJson<{ items: LibraryVideo[], total: number }>(`${apiBase}/videos/list?${query}`)
+}
 
 export function getAlbumListApi() {
   return fetchJson<AlbumListItemInfo[]>(`${apiBase}/albums`)

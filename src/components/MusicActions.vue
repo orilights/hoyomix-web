@@ -95,7 +95,7 @@ const infoEditOptions = computed<DropdownOption[]>(() => {
   if (props.canEditRegion) {
     options.push({ label: t('MusicActions.linked_regions'), onClick: () => emit('editRegion') })
   }
-  // options.push({ label: '视频关联', onClick: () => emit('editVideo') })
+  options.push({ label: t('MusicActions.video_links'), onClick: () => emit('editVideo') })
   return options
 })
 </script>
