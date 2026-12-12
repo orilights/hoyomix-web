@@ -9,7 +9,7 @@ import { useChangelogQuery } from '@/composables/queries'
 import { useImageCache } from '@/composables/useImageCache'
 import { usePageScroll } from '@/composables/usePageScroll'
 import { usePageSeo } from '@/composables/usePageSeo'
-import { appGithubRepoUrl, appVersion, audioQualityOptions, fullscreenBackgroundOptions, getAppDescription, getQualityName, lyricsFontSizeRange, lyricsFontWeightRange, mediaSourceRegionOptions } from '@/constants'
+import { appGithubRepoUrl, appVersion, audioQualityOptions, fullscreenBackgroundOptions, fullscreenCoverOptions, getAppDescription, getQualityName, lyricsFontSizeRange, lyricsFontWeightRange, mediaSourceRegionOptions } from '@/constants'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useLanguageStore } from '@/store/language'
@@ -45,7 +45,7 @@ async function clearImageCache() {
   else
     toast.error(imageCacheError.value || t('Settings.failed_to_clear_image_cache_please_try_again_later'))
 }
-const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, mobileFullscreenLayout, fullscreenCoverShape, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
+const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, mobileFullscreenLayout, fullscreenCoverShape, effectiveCoverRotation, effectiveCoverBorder, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
 const { fullscreenBackgroundStyle, lyricsFontSize, lyricsFontWeight, lyricsOffset, lyricsPerspective, songQueueAddBehavior } = storeToRefs(player)
 const { user, isLoggedIn } = storeToRefs(auth)
 
@@ -87,15 +87,6 @@ const mobileLayoutOptions = [
     return t('Settings.cover_and_lyrics')
   } },
 ]
-const coverShapeOptions = [
-  { value: 'square', get label() {
-    return t('Settings.square')
-  } },
-  { value: 'circle', get label() {
-    return t('Settings.circle')
-  } },
-]
-
 usePageSeo({
   title: () => t('DesktopSidebar.settings'),
   description: () => t('Settings.user_settings'),
@@ -577,31 +568,32 @@ onMounted(() => {
             </h2>
             <RadioGroup
               aria-labelledby="fullscreen-cover-heading"
-              :options="coverShapeOptions"
+              :options="fullscreenCoverOptions"
               :model-value="fullscreenCoverShape"
               @update:model-value="player.setFullscreenCoverShape($event as FullscreenCoverShape)"
             />
 
-            <div v-if="fullscreenCoverShape === 'circle'" class="mt-4 space-y-4">
+            <div v-if="fullscreenCoverShape !== 'square'" class="mt-4 space-y-4">
               <div>
                 <div class="font-medium text-sm mb-2">
                   {{ t('Settings.rotate_cover_during_playback') }}
                 </div>
                 <div class="flex items-center gap-3">
                   <button
-                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none"
-                    :class="fullscreenCoverRotation ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
+                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    :class="effectiveCoverRotation ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
                     role="switch"
                     :aria-label="t('Settings.rotate_cover_during_playback')"
-                    :aria-checked="fullscreenCoverRotation"
+                    :aria-checked="effectiveCoverRotation"
+                    :disabled="fullscreenCoverShape === 'vinyl'"
                     @click="fullscreenCoverRotation = !fullscreenCoverRotation"
                   >
                     <span
                       class="pointer-events-none inline-block size-5 rounded-full bg-white shadow ring-0 transition-transform duration-200"
-                      :class="fullscreenCoverRotation ? 'translate-x-5' : 'translate-x-0'"
+                      :class="effectiveCoverRotation ? 'translate-x-5' : 'translate-x-0'"
                     />
                   </button>
-                  <span class="text-sm text-gray-600 dark:text-gray-400">{{ fullscreenCoverRotation ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+                  <span class="text-sm text-gray-600 dark:text-gray-400">{{ effectiveCoverRotation ? t('Settings.enabled') : t('Settings.disabled') }}</span>
                 </div>
               </div>
 
@@ -611,19 +603,20 @@ onMounted(() => {
                 </div>
                 <div class="flex items-center gap-3">
                   <button
-                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none"
-                    :class="fullscreenCoverBorder ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
+                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    :class="effectiveCoverBorder ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
                     role="switch"
                     :aria-label="t('Settings.cover_border')"
-                    :aria-checked="fullscreenCoverBorder"
+                    :aria-checked="effectiveCoverBorder"
+                    :disabled="fullscreenCoverShape === 'vinyl'"
                     @click="fullscreenCoverBorder = !fullscreenCoverBorder"
                   >
                     <span
                       class="pointer-events-none inline-block size-5 rounded-full bg-white shadow ring-0 transition-transform duration-200"
-                      :class="fullscreenCoverBorder ? 'translate-x-5' : 'translate-x-0'"
+                      :class="effectiveCoverBorder ? 'translate-x-5' : 'translate-x-0'"
                     />
                   </button>
-                  <span class="text-sm text-gray-600 dark:text-gray-400">{{ fullscreenCoverBorder ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+                  <span class="text-sm text-gray-600 dark:text-gray-400">{{ effectiveCoverBorder ? t('Settings.enabled') : t('Settings.disabled') }}</span>
                 </div>
               </div>
             </div>

@@ -31,11 +31,20 @@ const {
   lyricsOffset,
   fullscreenBackgroundStyle,
   fullscreenCoverShape,
-  fullscreenCoverRotation,
-  fullscreenCoverBorder,
+  effectiveCoverRotation,
+  effectiveCoverBorder,
 } = storeToRefs(player)
 
-const isRoundCover = computed(() => fullscreenCoverShape.value === 'circle')
+const isRoundCover = computed(() => fullscreenCoverShape.value !== 'square')
+const coverFrameClasses = computed(() => ({
+  'fullscreen-cover-border': isRoundCover.value && effectiveCoverBorder.value,
+  'fullscreen-cover-vinyl': fullscreenCoverShape.value === 'vinyl',
+}))
+const coverArtClasses = computed(() => ({
+  'fullscreen-cover-art': isRoundCover.value && effectiveCoverBorder.value,
+  'fullscreen-cover-spin': isRoundCover.value && effectiveCoverRotation.value,
+  'fullscreen-cover-spin-paused': !isPlaying.value,
+}))
 const backgroundStyleLabel = computed(() => fullscreenBackgroundOptions.find(option => option.value === fullscreenBackgroundStyle.value)?.label)
 const showSleepTimer = ref(false)
 const sleepTimerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.sleepTimerNow))
@@ -49,7 +58,7 @@ const playerMenuId = useId()
 const playerMenuDrag = usePlayerSheetDrag(playerMenuRef, showPlayerMenu, isMobileViewport, closePlayerMenu)
 const playerSubmenuTitles = {
   audioQuality: 'Settings.audio_quality',
-  coverSettings: 'PlayerFullscreen.cover_settings',
+  coverSettings: 'PlayerFullscreen.cover_style',
   backgroundStyle: 'Settings.fullscreen_player_background',
 } as const
 const playerSubmenu = ref<keyof typeof playerSubmenuTitles | null>(null)
@@ -191,14 +200,18 @@ function closeCoverMenu() {
 
 function openCoverMenu(x: number, y: number) {
   closePlayerMenu(false)
-  const menuWidth = 216
-  const menuHeight = 214
-  const margin = 8
-  coverMenu.value = {
-    x: Math.max(margin, Math.min(x, window.innerWidth - menuWidth - margin)),
-    y: Math.max(margin, Math.min(y, window.innerHeight - menuHeight - margin)),
-  }
-  nextTick(() => coverMenuRef.value?.querySelector<HTMLButtonElement>('button')?.focus())
+  coverMenu.value = { x, y }
+  nextTick(() => {
+    const menu = coverMenuRef.value
+    if (!menu || !coverMenu.value)
+      return
+    const margin = 8
+    coverMenu.value = {
+      x: Math.max(margin, Math.min(x, window.innerWidth - menu.offsetWidth - margin)),
+      y: Math.max(margin, Math.min(y, window.innerHeight - menu.offsetHeight - margin)),
+    }
+    menu.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  })
 }
 
 function cancelCoverPress() {
@@ -585,7 +598,7 @@ function onHeaderTouchEnd(cancelled = false) {
           <button
             type="button"
             class="block size-full aspect-square overflow-hidden shadow-2xl cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 shrink-0"
-            :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl ring-1 ring-white/10', { 'fullscreen-cover-border': isRoundCover && fullscreenCoverBorder }]"
+            :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl ring-1 ring-white/10', coverFrameClasses]"
             :aria-label="t('PlayerFullscreen.switch_to_full_lyrics_layout')"
             :title="t('PlayerFullscreen.switch_to_full_lyrics_layout')"
             @click="onMobileCoverClick"
@@ -597,7 +610,7 @@ function onHeaderTouchEnd(cancelled = false) {
           >
             <LazyImg
               class="size-full object-cover fullscreen-cover-image"
-              :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', { 'fullscreen-cover-art': isRoundCover && fullscreenCoverBorder, 'fullscreen-cover-spin': isRoundCover && fullscreenCoverRotation, 'fullscreen-cover-spin-paused': !isPlaying }]"
+              :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', coverArtClasses]"
               :src="coverUrl"
               :alt="t('PlayerFullscreen.cover', { p0: currentSong.songName })"
             />
@@ -717,7 +730,7 @@ function onHeaderTouchEnd(cancelled = false) {
                     @keydown.left.prevent="openDesktopSubmenu('coverSettings', $event)"
                   >
                     <LucideImage class="size-4 shrink-0" />
-                    <span class="flex-1">{{ t('PlayerFullscreen.cover_settings') }}</span>
+                    <span class="flex-1">{{ t('PlayerFullscreen.cover_style') }}</span>
                     <LucideChevronRight class="size-4 shrink-0 text-white/60" />
                   </button>
                   <button
@@ -820,12 +833,12 @@ function onHeaderTouchEnd(cancelled = false) {
             <div class="w-full max-w-[40vh] mx-auto">
               <div
                 class="w-full aspect-square shadow-2xl"
-                :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', { 'fullscreen-cover-border': isRoundCover && fullscreenCoverBorder }]"
+                :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', coverFrameClasses]"
                 @contextmenu="onCoverContextMenu"
               >
                 <div
                   class="relative size-full"
-                  :class="{ 'fullscreen-cover-art': isRoundCover && fullscreenCoverBorder, 'fullscreen-cover-spin': isRoundCover && fullscreenCoverRotation, 'fullscreen-cover-spin-paused': !isPlaying }"
+                  :class="coverArtClasses"
                 >
                   <LazyImg
                     class="size-full fullscreen-cover-image"
@@ -960,7 +973,7 @@ function onHeaderTouchEnd(cancelled = false) {
                 @click="openPlayerSubmenu('coverSettings', $event)"
               >
                 <LucideImage class="size-4 shrink-0" />
-                <span class="flex-1">{{ t('PlayerFullscreen.cover_settings') }}</span>
+                <span class="flex-1">{{ t('PlayerFullscreen.cover_style') }}</span>
                 <LucideChevronRight class="size-4 shrink-0 text-white/60" />
               </button>
               <button
@@ -1068,8 +1081,8 @@ function onHeaderTouchEnd(cancelled = false) {
           v-if="coverMenu"
           ref="coverMenuRef"
           role="menu"
-          :aria-label="t('PlayerFullscreen.cover_settings')"
-          class="player-popup-menu fixed z-30 origin-top-left"
+          :aria-label="t('PlayerFullscreen.cover_style')"
+          class="player-popup-menu fixed z-30 origin-top-left max-h-[calc(100dvh-16px)] overflow-y-auto"
           :style="{ left: `${coverMenu.x}px`, top: `${coverMenu.y}px` }"
           @contextmenu.prevent
         >
@@ -1228,6 +1241,23 @@ function onHeaderTouchEnd(cancelled = false) {
   .background-flow-leave-active {
     transition: none;
   }
+}
+
+.fullscreen-cover-vinyl {
+  position: relative;
+  background:
+    radial-gradient(circle closest-side, transparent 96%, #08080a 97%, #303035 98.5%, #09090b 100%),
+    repeating-radial-gradient(circle closest-side, transparent 0 1px, rgb(0 0 0 / 38%) 1.5px 2px, rgb(255 255 255 / 8%) 2.5px 3px),
+    repeating-conic-gradient(from 12deg, #101014 0deg, #222228 22deg, #515156 42deg, #27272c 54deg, #111115 88deg, #19191d 128deg, #101014 180deg);
+}
+
+.fullscreen-cover-vinyl > .fullscreen-cover-spin {
+  position: absolute;
+  inset: 16%;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #08080a, 0 0 0 3px #39393e, 0 0 0 6px #101012;
 }
 
 .fullscreen-cover-border {

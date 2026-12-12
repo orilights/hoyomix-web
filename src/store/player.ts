@@ -3,7 +3,7 @@ import type { SleepTimerPreferences } from '@/utils/sleep-timer'
 import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
 import { getLyricsApi, getSongMediaApi } from '@/api/music'
-import { audioQualityOptions, defaultLyricsDisplay, fullscreenBackgroundOptions, lyricsFontWeightRange } from '@/constants'
+import { audioQualityOptions, defaultLyricsDisplay, fullscreenBackgroundOptions, fullscreenCoverOptions, lyricsFontWeightRange } from '@/constants'
 import { t } from '@/i18n'
 import { clearMediaSession, getAvailableQualities, parseSongMediaResponse, selectLyricProvider, selectMediaUrlsWithSource, setupMediaSessionHandlers, updateMediaSession } from '@/utils'
 import { getAudioPlayer } from '@/utils/player'
@@ -64,6 +64,8 @@ export const usePlayerStore = defineStore('player', {
   }),
 
   getters: {
+    effectiveCoverRotation: state => state.fullscreenCoverShape === 'vinyl' || state.fullscreenCoverRotation,
+    effectiveCoverBorder: state => state.fullscreenCoverShape !== 'vinyl' && state.fullscreenCoverBorder,
     currentSong: (state) => {
       if (state.currentIndex >= 0 && state.currentIndex < state.playlist.length) {
         return state.playlist[state.currentIndex]
@@ -766,7 +768,7 @@ export const usePlayerStore = defineStore('player', {
         store.mobileFullscreenLayout = 'cover'
       if (!fullscreenBackgroundOptions.some(option => option.value === store.fullscreenBackgroundStyle))
         store.fullscreenBackgroundStyle = 'default'
-      if (store.fullscreenCoverShape !== 'square' && store.fullscreenCoverShape !== 'circle')
+      if (!fullscreenCoverOptions.some(option => option.value === store.fullscreenCoverShape))
         store.fullscreenCoverShape = 'square'
       if (typeof store.fullscreenCoverRotation !== 'boolean')
         store.fullscreenCoverRotation = false
