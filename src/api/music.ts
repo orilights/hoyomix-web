@@ -283,10 +283,6 @@ export function getFavoritePlaylistsApi() {
   return fetchJson<{ items: PlaylistListItem[] }>(`${apiBase}/playlists/favorites`)
 }
 
-export function getPlaylistFavoriteStatusApi(id: string) {
-  return fetchJson<{ isFavorited: boolean }>(`${apiBase}/playlists/${id}/favorite`)
-}
-
 export function addPlaylistFavoriteApi(id: string) {
   return fetchJsonMutation<{ ok: boolean }>(`${apiBase}/playlists/${id}/favorite`, 'POST')
 }
