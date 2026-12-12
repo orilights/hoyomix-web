@@ -104,7 +104,7 @@ async function submit() {
   <AppDialog v-model="visible" :close-on-click-overlay="false" size="lg" :title="t('SongVideoEditDialog.edit_video_links')">
     <div class="p-4 space-y-3 max-h-[min(65vh,calc(100dvh-11rem))] overflow-y-auto overscroll-contain">
       <PendingEditRequestNotice :pending-request="pendingRequest" :checking="checking" :check-error="checkError" @retry="retryCheck()" />
-      <p class="text-sm text-gray-600 dark:text-gray-300">
+      <p class="px-3 py-2 rounded-lg bg-orange-100 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 text-xs leading-relaxed">
         {{ t('SongVideoEditDialog.source_hint') }}
       </p>
       <fieldset :disabled="blocked || submitting" class="space-y-3 min-w-0">

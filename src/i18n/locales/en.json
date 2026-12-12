@@ -221,7 +221,7 @@
   "SongVideoEditDialog.required": "Each video needs at least one source",
   "SongVideoEditDialog.replace": "Replace",
   "SongVideoEditDialog.source_hint": "Add all sources for the same video to a single video entry.",
-  "SongVideoEditDialog.link": "Link video",
+  "SongVideoEditDialog.link": "Add link",
   "SongVideoEditDialog.delete_link": "Remove video link?",
   "MusicActions.video_links": "Video links",
   "SongVideoEditDialog.official_website": "Official website",

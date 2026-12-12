@@ -221,7 +221,7 @@
   "SongVideoEditDialog.required": "每个视频至少需要一个来源",
   "SongVideoEditDialog.replace": "替换",
   "SongVideoEditDialog.source_hint": "同一视频的多个来源请添加到单个视频关联下",
-  "SongVideoEditDialog.link": "关联视频",
+  "SongVideoEditDialog.link": "添加关联",
   "SongVideoEditDialog.delete_link": "删除视频关联？",
   "MusicActions.video_links": "视频关联",
   "SongVideoEditDialog.official_website": "官网",
