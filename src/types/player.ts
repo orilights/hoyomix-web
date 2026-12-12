@@ -17,6 +17,7 @@ export type SongListPlayBehavior = 'ask' | 'replace' | 'insert-next'
 export type SongQueueAddBehavior = 'ask' | 'insert-next' | 'append'
 export type AudioQuality = 9 | 5 | 1
 export type LyricsSource = 'ncm' | 'qq'
+export type PlayerBarTheme = 'follow' | 'dark'
 export type MobileFullscreenLayout = 'lyrics' | 'cover'
 export type FullscreenCoverShape = 'square' | 'circle' | 'vinyl'
 export type FullscreenBackgroundStyle = 'default' | 'blurred-cover'

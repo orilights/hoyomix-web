@@ -29,7 +29,7 @@ const {
 } = storeToRefs(player)
 
 const theme = useThemeStore()
-const light = computed(() => !isFullscreen.value && !theme.isDark)
+const light = computed(() => !isFullscreen.value && player.playerBarTheme !== 'dark' && !theme.isDark)
 const buttonVariant = computed(() => light.value ? 'ghost' : 'dark')
 
 const { parsedLyrics, hasTimestamp, currentLineIndex } = usePlayerLyrics({

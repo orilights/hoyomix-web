@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, SongListPlayBehavior, SongQueueAddBehavior } from '@/types/player'
+import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlayerBarTheme, SongListPlayBehavior, SongQueueAddBehavior } from '@/types/player'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
@@ -45,7 +45,7 @@ async function clearImageCache() {
   else
     toast.error(imageCacheError.value || t('Settings.failed_to_clear_image_cache_please_try_again_later'))
 }
-const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, mobileFullscreenLayout, fullscreenCoverShape, effectiveCoverRotation, effectiveCoverBorder, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
+const { quality, enableAudioContext, enableMediaSession, lyricsSource, useWordLyrics, songListPlayBehavior, playerBarTheme, mobileFullscreenLayout, fullscreenCoverShape, effectiveCoverRotation, effectiveCoverBorder, fullscreenCoverRotation, fullscreenCoverBorder, immersiveModeEnabled } = storeToRefs(player)
 const { fullscreenBackgroundStyle, lyricsFontSize, lyricsFontWeight, lyricsOffset, lyricsPerspective, songQueueAddBehavior } = storeToRefs(player)
 const { user, isLoggedIn } = storeToRefs(auth)
 
@@ -79,6 +79,10 @@ const lyricsSourceOptions = [
     return t('Settings.qq_music')
   } },
 ]
+const playerBarThemeOptions = computed(() => [
+  { value: 'follow', label: t('Settings.follow_theme_mode') },
+  { value: 'dark', label: t('Settings.dark') },
+])
 const mobileLayoutOptions = [
   { value: 'lyrics', get label() {
     return t('Settings.full_lyrics')
@@ -207,6 +211,17 @@ onMounted(() => {
           <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">
             {{ t('Settings.system_mode_automatically_switches_between_light_and_dark_based') }}
           </p>
+          <div class="mt-6">
+            <div id="player-bar-theme-heading" class="font-bold text-lg mb-2">
+              {{ t('Settings.player_bar_theme') }}
+            </div>
+            <RadioGroup
+              aria-labelledby="player-bar-theme-heading"
+              :options="playerBarThemeOptions"
+              :model-value="playerBarTheme"
+              @update:model-value="playerBarTheme = $event as PlayerBarTheme"
+            />
+          </div>
           <div class="mt-6">
             <label id="language-label" class="mb-2 block text-lg font-bold">{{ t('language.label') }}</label>
             <AppSelect

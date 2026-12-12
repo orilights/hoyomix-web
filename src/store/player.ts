@@ -1,4 +1,4 @@
-import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlaylistItem, PlayMode, SongListPlayBehavior, SongMediaItem, SongQueueAddBehavior } from '@/types/player'
+import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlayerBarTheme, PlaylistItem, PlayMode, SongListPlayBehavior, SongMediaItem, SongQueueAddBehavior } from '@/types/player'
 import type { SleepTimerPreferences } from '@/utils/sleep-timer'
 import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
@@ -33,6 +33,7 @@ export const usePlayerStore = defineStore('player', {
     ...defaultLyricsDisplay,
     lyricsSource: 'ncm' as LyricsSource,
     useWordLyrics: true,
+    playerBarTheme: 'follow' as PlayerBarTheme,
     mobileFullscreenLayout: 'cover' as MobileFullscreenLayout,
     fullscreenBackgroundStyle: 'default' as FullscreenBackgroundStyle,
     fullscreenCoverShape: 'square' as FullscreenCoverShape,
@@ -764,6 +765,8 @@ export const usePlayerStore = defineStore('player', {
       if (!['ask', 'insert-next', 'append'].includes(store.songQueueAddBehavior))
         store.songQueueAddBehavior = 'ask'
       store.spectrumSettings = normalizeSpectrumSettings(store.spectrumSettings ?? {})
+      if (store.playerBarTheme !== 'dark')
+        store.playerBarTheme = 'follow'
       if (store.mobileFullscreenLayout !== 'lyrics' && store.mobileFullscreenLayout !== 'cover')
         store.mobileFullscreenLayout = 'cover'
       if (!fullscreenBackgroundOptions.some(option => option.value === store.fullscreenBackgroundStyle))
@@ -808,6 +811,7 @@ export const usePlayerStore = defineStore('player', {
       'lyricsPerspective',
       'lyricsSource',
       'useWordLyrics',
+      'playerBarTheme',
       'mobileFullscreenLayout',
       'fullscreenBackgroundStyle',
       'fullscreenCoverShape',
