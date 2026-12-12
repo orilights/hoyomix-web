@@ -7,8 +7,8 @@ import { useMainStore } from '@/store/main'
 import { formatDuration } from '@/utils'
 import { videoSourceName } from '@/utils/video-source'
 
-const props = defineProps<{ game: string, used: Set<string> }>()
-const emit = defineEmits<{ select: [video: LibraryVideo], close: [] }>()
+const props = defineProps<{ game: string, used: Set<string>, multiple: boolean }>()
+const emit = defineEmits<{ select: [videos: LibraryVideo[]], close: [] }>()
 const main = useMainStore()
 const sources = useVideoSourcesQuery()
 const games = computed(() => [...new Set(sources.data.value?.items.map(s => s.sourceName))])
@@ -17,7 +17,24 @@ const game = ref<string>()
 const platform = ref('')
 const keyword = ref('')
 const search = refDebounced(keyword, 300)
-const selected = ref<LibraryVideo>()
+const selected = reactive(new Map<string, LibraryVideo>())
+const reviewing = ref(false)
+
+function toggle(video: LibraryVideo) {
+  if (props.used.has(video.link))
+    return
+  if (!props.multiple)
+    selected.clear()
+  if (selected.has(video.link)) {
+    selected.delete(video.link)
+    if (!selected.size)
+      reviewing.value = false
+  }
+  else {
+    selected.set(video.link, video)
+  }
+}
+
 const filter = computed(() => ({
   sourceName: game.value ?? (games.value.includes(props.game) ? props.game : ''),
   sourceType: platform.value,
@@ -25,10 +42,14 @@ const filter = computed(() => ({
 }))
 const waiting = computed(() => keyword.value !== search.value)
 const { data, isPending, isError, isFetchingNextPage, hasNextPage, fetchNextPage, refetch, isFetchNextPageError } = useVideosQuery(filter, computed(() => !!sources.data.value && !waiting.value))
-const results = computed(() => data.value?.pages.flatMap(page => page.items) ?? [])
+const results = computed(() => reviewing.value ? Array.from(selected.values()) : data.value?.pages.flatMap(page => page.items) ?? [])
 const list = ref<HTMLElement>()
 watch([keyword, filter], () => {
-  selected.value = undefined
+  if (!props.multiple)
+    selected.clear()
+  reviewing.value = false
+})
+watch([keyword, filter, reviewing], () => {
   if (list.value)
     list.value.scrollTop = 0
 })
@@ -54,10 +75,15 @@ watch([keyword, filter], () => {
             {{ videoSourceName(source) }}
           </option>
         </select>
-        <input v-model="keyword" class="field col-span-2" type="search" :placeholder="t('SongVideoEditDialog.search')" :aria-label="t('SongVideoEditDialog.search')">
+        <div class="col-span-2 flex gap-2">
+          <input v-model="keyword" class="field flex-1" type="search" :placeholder="t('SongVideoEditDialog.search')" :aria-label="t('SongVideoEditDialog.search')">
+          <AppButton v-if="multiple" :disabled="!selected.size" @click="reviewing = !reviewing">
+            {{ reviewing ? t('SongVideoEditDialog.back_to_results') : t('SongVideoEditDialog.view_selected', { p0: selected.size }) }}
+          </AppButton>
+        </div>
       </div>
       <div ref="list" class="h-[48vh] min-h-24 overflow-y-auto overscroll-contain space-y-2">
-        <div v-if="sources.isError.value || (isError && !isFetchNextPageError)" class="text-center py-6">
+        <div v-if="!reviewing && (sources.isError.value || (isError && !isFetchNextPageError))" class="text-center py-6">
           <p class="mb-2">
             {{ t('SongVideoEditDialog.failed') }}
           </p>
@@ -65,16 +91,23 @@ watch([keyword, filter], () => {
             {{ t('App.retry') }}
           </AppButton>
         </div>
-        <p v-else-if="waiting || isPending" class="text-center py-6">
+        <p v-else-if="!reviewing && (waiting || isPending)" class="text-center py-6">
           {{ t('App.loading') }}
         </p>
         <p v-else-if="!results.length" class="text-center py-6">
           {{ t('SongVideoEditDialog.empty') }}
         </p>
         <template v-else>
-          <div v-for="v in results" :key="v.sourceName + v.link" class="flex items-center p-2 gap-1 rounded-xl" :class="selected?.link === v.link ? 'bg-blue-500/10' : 'bg-gray-500/5'">
+          <div v-for="v in results" :key="v.sourceName + v.link" class="flex items-center p-2 gap-1 rounded-xl" :class="selected.has(v.link) ? 'bg-blue-500/10' : 'bg-gray-500/5'">
             <label class="flex items-center gap-2 flex-1 min-w-0" :class="used.has(v.link) ? 'opacity-60' : 'cursor-pointer'">
-              <input v-model="selected" type="radio" name="library-video" class="accent-blue-500" :value="v" :disabled="used.has(v.link)">
+              <input
+                :type="multiple ? 'checkbox' : 'radio'"
+                name="library-video"
+                class="accent-blue-500"
+                :checked="selected.has(v.link)"
+                :disabled="used.has(v.link)"
+                @change="toggle(v)"
+              >
               <LazyImg v-if="v.coverUrl" :src="v.coverUrl" referrerpolicy="no-referrer" alt="" class="w-16 sm:w-24 aspect-video rounded-lg" />
               <span class="min-w-0 break-words">
                 {{ v.title }}
@@ -87,7 +120,7 @@ watch([keyword, filter], () => {
             </label>
             <a :href="v.link" target="_blank" rel="noopener noreferrer" class="p-2 hover:text-blue-500" :aria-label="v.title"><LucideExternalLink class="size-4" /></a>
           </div>
-          <AppButton v-if="hasNextPage || isFetchNextPageError" class="w-full" :disabled="isFetchingNextPage" @click="fetchNextPage()">
+          <AppButton v-if="!reviewing && (hasNextPage || isFetchNextPageError)" class="w-full" :disabled="isFetchingNextPage" @click="fetchNextPage()">
             {{ isFetchingNextPage ? t('App.loading') : isFetchNextPageError ? t('App.retry') : t('NotificationPanel.load_more') }}
           </AppButton>
         </template>
@@ -98,8 +131,8 @@ watch([keyword, filter], () => {
         <AppButton @click="emit('close')">
           {{ t('AlbumPickerDialog.cancel') }}
         </AppButton>
-        <AppButton variant="primary" :disabled="!selected || waiting" @click="selected && emit('select', selected)">
-          {{ t('SongVideoEditDialog.confirm') }}
+        <AppButton variant="primary" :disabled="!selected.size" @click="emit('select', Array.from(selected.values()))">
+          {{ multiple ? t('SongVideoEditDialog.add_source') : t('SongVideoEditDialog.confirm') }}
         </AppButton>
       </div>
     </template>

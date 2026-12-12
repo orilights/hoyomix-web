@@ -50,19 +50,22 @@ watch(visible, (open) => {
   draft.value = original.value.map(v => ({ title: v.title, sources: [...v.sources] }))
 }, { flush: 'sync' })
 
-function selectVideo(item: LibraryVideo) {
-  if (!target.value || used.value.has(item.link))
+function selectVideos(items: LibraryVideo[]) {
+  if (!target.value || !items.length || items.some(item => used.value.has(item.link)))
     return
   const { video, index } = target.value
-  const { source, link, id, coverUrl, duration } = item
-  sourceTitles.value.set(link, item.title)
-  const row = { source, link, id, coverUrl, duration }
+  if ((!video || index !== undefined) && items.length !== 1)
+    return
+  const sources = items.map(({ source, link, id, coverUrl, duration, title }) => {
+    sourceTitles.value.set(link, title)
+    return { source, link, id, coverUrl, duration }
+  })
   if (!video)
-    draft.value.push({ title: item.title, sources: [row] })
+    draft.value.push({ title: items[0]!.title, sources })
   else if (index === undefined)
-    video.sources.push(row)
+    video.sources.push(...sources)
   else
-    video.sources[index] = row
+    video.sources[index] = sources[0]!
   target.value = undefined
 }
 
@@ -155,7 +158,14 @@ async function submit() {
       </div>
     </template>
   </AppDialog>
-  <SongVideoPicker v-if="target" :game="game" :used="used" @close="target = undefined" @select="selectVideo" />
+  <SongVideoPicker
+    v-if="target"
+    :game="game"
+    :used="used"
+    :multiple="!!target.video && target.index === undefined"
+    @close="target = undefined"
+    @select="selectVideos"
+  />
   <AppDialog :model-value="!!deleting" :title="t('SongVideoEditDialog.delete_link')" @update:model-value="deleting = undefined">
     <p class="p-5 break-words">
       {{ deleting?.title }}

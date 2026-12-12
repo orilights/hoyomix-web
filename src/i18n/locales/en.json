@@ -220,6 +220,8 @@
   "SongVideoEditDialog.duplicate_source": "Video sources must be unique",
   "SongVideoEditDialog.required": "Each video needs at least one source",
   "SongVideoEditDialog.replace": "Replace",
+  "SongVideoEditDialog.view_selected": "View selected ({p0})",
+  "SongVideoEditDialog.back_to_results": "Back to results",
   "SongVideoEditDialog.source_hint": "Add all sources for the same video to a single video entry.",
   "SongVideoEditDialog.link": "Add link",
   "SongVideoEditDialog.delete_link": "Remove video link?",

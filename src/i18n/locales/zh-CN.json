@@ -220,6 +220,8 @@
   "SongVideoEditDialog.duplicate_source": "视频来源重复",
   "SongVideoEditDialog.required": "每个视频至少需要一个来源",
   "SongVideoEditDialog.replace": "替换",
+  "SongVideoEditDialog.view_selected": "查看已选（{p0}）",
+  "SongVideoEditDialog.back_to_results": "返回搜索结果",
   "SongVideoEditDialog.source_hint": "同一视频的多个来源请添加到单个视频关联下",
   "SongVideoEditDialog.link": "添加关联",
   "SongVideoEditDialog.delete_link": "删除视频关联？",
