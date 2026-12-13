@@ -4,7 +4,7 @@ import type { SearchType } from '@/types/search'
 
 import type { SongFilterParams } from '@/types/song-filter'
 import type { SongTagSongsParams } from '@/types/song-tag'
-import type { VideoFilter } from '@/types/tag'
+import type { VideoFilter, VideoSource } from '@/types/tag'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getCommentRepliesApi, getCommentThreadsApi } from '@/api/comment'
 import { getEmoticonsApi } from '@/api/emoticon'
@@ -52,6 +52,7 @@ import {
   updatePlaylistCollectionApi,
   updatePlaylistSongsApi,
 } from '@/api/music'
+import { getVideoUrlApi } from '@/api/news'
 import { getNotificationUnreadCountApi } from '@/api/notification'
 import { getAllSongTagSongsApi, getSongLyricLanguagesApi, getSongTagApi, getSongTagsApi, getSongTagSongsApi } from '@/api/song-tags'
 import { getUserNameAvailabilityApi } from '@/api/user'
@@ -535,6 +536,15 @@ export function useSongTagSongsQuery(code: Ref<string>, params: Ref<SongTagSongs
 export function useSongTagPlaybackQuery() {
   return useMutation({
     mutationFn: ({ code, ...params }: Omit<SongTagSongsParams, 'page'> & { code: string }) => getAllSongTagSongsApi(code, params),
+  })
+}
+
+export function useVideoUrlQuery(source: Ref<VideoSource>) {
+  return useQuery({
+    queryKey: computed(() => ['videoUrl', source.value] as const),
+    queryFn: ({ queryKey }) => getVideoUrlApi(queryKey[1]),
+    enabled: computed(() => source.value.source !== 'bilibili'),
+    refetchOnReconnect: false,
   })
 }
 

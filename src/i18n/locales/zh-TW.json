@@ -239,6 +239,8 @@
   "SongVideoEditDialog.delete": "刪除",
   "TagList.view_songs_for": "檢視{p0}的歌曲",
   "TagList.release_version": "發布版本：{p0}",
+  "SongVideoPlayer.failed": "影片載入失敗",
+  "SongVideoPlayer.original": "開啟原文",
   "queries.your_signin_status_changed_please_try_again": "登入狀態已變化，請重試",
   "useImageCache.unable_to_read_image_cache": "無法讀取圖片快取",
   "usePendingSongEditRequest.failed_to_load_request_status_please_try_again": "申請狀態載入失敗，請重試",

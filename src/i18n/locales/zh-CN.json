@@ -239,6 +239,8 @@
   "SongVideoEditDialog.delete": "删除",
   "TagList.view_songs_for": "查看{p0}的歌曲",
   "TagList.release_version": "发布版本：{p0}",
+  "SongVideoPlayer.failed": "视频加载失败",
+  "SongVideoPlayer.original": "打开原文",
   "queries.your_signin_status_changed_please_try_again": "登录状态已变化，请重试",
   "useImageCache.unable_to_read_image_cache": "无法读取图片缓存",
   "usePendingSongEditRequest.failed_to_load_request_status_please_try_again": "申请状态加载失败，请重试",

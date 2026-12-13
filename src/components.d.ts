@@ -213,6 +213,7 @@ declare module 'vue' {
     SongTagEditDialog: typeof import('./components/SongTagEditDialog.vue')['default']
     SongVideoEditDialog: typeof import('./components/SongVideoEditDialog.vue')['default']
     SongVideoPicker: typeof import('./components/SongVideoPicker.vue')['default']
+    SongVideoPlayer: typeof import('./components/SongVideoPlayer.vue')['default']
     TagList: typeof import('./components/TagList.vue')['default']
     ThemeSwitcher: typeof import('./components/common/ThemeSwitcher.vue')['default']
     Tooltip: typeof import('./components/common/Tooltip.vue')['default']

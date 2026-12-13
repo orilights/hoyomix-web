@@ -25,9 +25,20 @@ function getFirstCover(videoData: VideoTagData): string {
   return ''
 }
 
-function goSourceLink(url: string) {
-  window.open(url, '_blank', 'noopener,noreferrer')
+const videoVisible = ref(false)
+const videoTag = shallowRef<TagInfo>()
+const initialIndex = ref(0)
+
+function openVideo(tag: TagInfo, index: number) {
+  videoTag.value = tag
+  initialIndex.value = index
+  videoVisible.value = true
 }
+
+const route = useRoute()
+watch(() => route.path, () => {
+  videoVisible.value = false
+})
 </script>
 
 <template>
@@ -104,7 +115,7 @@ function goSourceLink(url: string) {
               v-for="(source, si) in getVideoData(tagInfo.tagData).sources"
               :key="si"
               class="flex items-center gap-1 px-2 py-1 rounded-full bg-white/15 hover:bg-white/30 transition-colors cursor-pointer text-white text-xs"
-              @click="goSourceLink(source.link)"
+              @click="openVideo(tagInfo, si)"
             >
               <img v-if="source.source === 'mys'" src="/images/icon/mys.png" class="w-4 h-4 object-contain rounded-full">
               <img v-else-if="source.source === 'bilibili'" src="/images/icon/bilibili.png" class="w-4 h-4 object-contain rounded-full">
@@ -120,7 +131,15 @@ function goSourceLink(url: string) {
       </div>
     </template>
   </div>
+  <AppDialog v-if="videoTag" v-model="videoVisible" size="xl" hide-header-border>
+    <template #title>
+      <span class="line-clamp-2 break-words">{{ videoTag.tagName }}</span>
+    </template>
+    <SongVideoPlayer
+      v-if="videoVisible"
+      :title="videoTag.tagName"
+      :sources="getVideoData(videoTag.tagData).sources"
+      :initial-index="initialIndex"
+    />
+  </AppDialog>
 </template>
-
-<style scoped>
-</style>

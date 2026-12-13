@@ -2,6 +2,7 @@ import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape } fr
 import { t } from '@/i18n'
 
 export const apiBase = import.meta.env.VITE_API_BASE as string
+export const newsApiBase = 'https://news-api.amarea.cn'
 export const resourceBase = import.meta.env.VITE_RESOURCE_BASE as string
 export const userApiBase = import.meta.env.VITE_USER_API_BASE as string
 

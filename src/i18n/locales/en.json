@@ -239,6 +239,8 @@
   "SongVideoEditDialog.delete": "Delete",
   "TagList.view_songs_for": "View songs for {p0}",
   "TagList.release_version": "Release version: {p0}",
+  "SongVideoPlayer.failed": "Video failed to load",
+  "SongVideoPlayer.original": "Open original",
   "queries.your_signin_status_changed_please_try_again": "Your sign-in status changed. Please try again.",
   "useImageCache.unable_to_read_image_cache": "Unable to read image cache",
   "usePendingSongEditRequest.failed_to_load_request_status_please_try_again": "Failed to load request status. Please try again.",
