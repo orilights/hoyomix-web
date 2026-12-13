@@ -4,9 +4,11 @@ import type { EditRequestDetail, EditRequestList, EditRequestParams } from '@/ty
 
 import type { SearchPageResponse, SearchResponse, SearchType } from '@/types/search'
 
+import type { SongFilterParams, SongFilterResponse } from '@/types/song-filter'
 import type { LibraryVideo, VideoFilter, VideoLibrarySource } from '@/types/tag'
 import { apiBase } from '@/constants'
 import { fetchJson, fetchJsonMutation, NotFoundError } from '@/utils/fetch'
+import { songFilterQuery } from '@/utils/song-filter'
 import { isWordLyrics } from '@/utils/word-lyrics'
 
 export function getVideoSourcesApi() {
@@ -24,6 +26,16 @@ export function getAlbumListApi() {
 
 export function getAlbumInfoApi(albumId: number) {
   return fetchJson<AlbumInfo>(`${apiBase}/albums/${albumId}`)
+}
+
+export function getFilteredSongsApi(filter: SongFilterParams, page: number) {
+  const query = new URLSearchParams(songFilterQuery(filter, page))
+  return fetchJson<SongFilterResponse>(`${apiBase}/songs/filter?${query}`)
+}
+
+export function getFilteredSongsPlaybackApi(filter: SongFilterParams) {
+  const query = new URLSearchParams(songFilterQuery(filter))
+  return fetchJson<{ songs: PlaylistSongItem[] }>(`${apiBase}/songs/filter/playback?${query}`)
 }
 
 export function getSongInfoApi(songId: number) {

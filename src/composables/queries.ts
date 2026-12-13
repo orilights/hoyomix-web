@@ -2,6 +2,7 @@ import type { ArtistProfile, ContributionRankingPeriod, MapSongsParams, MapSongs
 import type { EditRequestParams } from '@/types/edit-request'
 import type { SearchType } from '@/types/search'
 
+import type { SongFilterParams } from '@/types/song-filter'
 import type { SongTagSongsParams } from '@/types/song-tag'
 import type { VideoFilter } from '@/types/tag'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -25,6 +26,8 @@ import {
   getCreditInfoApi,
   getEditRequestApi,
   getFavoritePlaylistsApi,
+  getFilteredSongsApi,
+  getFilteredSongsPlaybackApi,
   getLyricsApi,
   getMapPlaybackApi,
   getMapSongsApi,
@@ -448,6 +451,18 @@ export function useCommentRepliesQuery(
     enabled: computed(() => !!threadId.value && !!postId.value && (enabled?.value ?? true)),
     staleTime: 1000 * 30,
   })
+}
+
+export function useFilteredSongsQuery(filter: Ref<SongFilterParams>, page: Ref<number>, enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: computed(() => ['filteredSongs', filter.value, page.value] as const),
+    queryFn: ({ queryKey: [, params, current] }) => getFilteredSongsApi(params, current),
+    enabled,
+  })
+}
+
+export function useFilteredSongsPlaybackQuery() {
+  return useMutation({ mutationFn: getFilteredSongsPlaybackApi })
 }
 
 export function useMapTreeQuery(game: Ref<string>, enabled: Ref<boolean>, withSongCounts = false) {

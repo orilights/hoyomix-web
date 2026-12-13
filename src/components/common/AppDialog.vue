@@ -5,6 +5,7 @@ import { dialogStack, removeDialog } from '@/utils/dialog-stack'
 const props = withDefaults(defineProps<{
   title?: string
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  bottom?: boolean
   hideHeaderBorder?: boolean
   closeOnClickOverlay?: boolean
 }>(), {
@@ -101,7 +102,8 @@ onUnmounted(() => {
     <Transition name="dialog-fade">
       <div
         v-if="visible"
-        class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+        class="fixed inset-0 z-[1000] flex justify-center bg-black/50 backdrop-blur-sm"
+        :class="bottom ? 'items-end' : 'items-center p-4'"
         :style="{ zIndex: 1000 + Math.max(0, stackIndex) }"
         :inert="!isTopDialog"
         @mousedown="onOverlayMousedown"
@@ -113,8 +115,8 @@ onUnmounted(() => {
           aria-modal="true"
           :aria-labelledby="titleId"
           tabindex="-1"
-          class="outline-none w-full bg-white dark:bg-[var(--theme-surface)] rounded-2xl shadow-2xl overflow-hidden"
-          :class="sizeClasses[size]"
+          class="outline-none w-full bg-white dark:bg-[var(--theme-surface)] shadow-2xl overflow-hidden"
+          :class="bottom ? 'rounded-t-2xl pb-[env(safe-area-inset-bottom)]' : [sizeClasses[size], 'rounded-2xl']"
         >
           <div class="flex items-center justify-between px-6 py-4" :class="[hideHeaderBorder ? '' : 'border-b border-gray-100 dark:border-gray-700']">
             <h2 :id="titleId" class="text-lg font-semibold text-gray-900 dark:text-gray-100">
