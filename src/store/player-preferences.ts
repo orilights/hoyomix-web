@@ -19,7 +19,7 @@ export function createPlayerPreferences() {
     ...defaultLyricsDisplay,
     lyricsSource: 'ncm' as LyricsSource,
     useWordLyrics: true,
-    playerBarTheme: 'follow' as PlayerBarTheme,
+    playerBarTheme: 'dark' as PlayerBarTheme,
     mobileFullscreenLayout: 'cover' as MobileFullscreenLayout,
     fullscreenBackgroundStyle: 'default' as FullscreenBackgroundStyle,
     fullscreenCoverShape: 'square' as FullscreenCoverShape,
@@ -69,8 +69,8 @@ export function normalizePlayerPreferences(store: PlayerPreferences) {
   if (!['ask', 'insert-next', 'append'].includes(store.songQueueAddBehavior))
     store.songQueueAddBehavior = 'ask'
   store.spectrumSettings = normalizeSpectrumSettings(store.spectrumSettings ?? {})
-  if (store.playerBarTheme !== 'dark')
-    store.playerBarTheme = 'follow'
+  if (!['follow', 'dark'].includes(store.playerBarTheme))
+    store.playerBarTheme = 'dark'
   if (store.mobileFullscreenLayout !== 'lyrics' && store.mobileFullscreenLayout !== 'cover')
     store.mobileFullscreenLayout = 'cover'
   if (!fullscreenBackgroundOptions.some(option => option.value === store.fullscreenBackgroundStyle))
