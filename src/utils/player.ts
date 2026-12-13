@@ -1,4 +1,6 @@
+import type { AudioEffectsSettings } from './audio-effects'
 import type { SongLoudness } from '@/types/core'
+import { createEffects } from './audio-effects'
 
 export const normalizationLimits = {
   targetLufs: -18,
@@ -38,6 +40,8 @@ export class AudioPlayer {
   private audio: HTMLAudioElement
   private audioEvents = new AbortController()
   private audioContext: AudioContext | null = null
+  private effects?: ReturnType<typeof createEffects>
+  private settings?: AudioEffectsSettings
   private gainNode: GainNode | null = null
   private loudness: SongLoudness | null = null
   private normalize = false
@@ -67,8 +71,21 @@ export class AudioPlayer {
     this.applyGain()
     this.sourceNode.connect(this.gainNode)
     this.gainNode.connect(this.analyser)
+    if (this.settings)
+      this.setEffects(this.settings, false)
     this.analyser.connect(this.audioContext.destination)
     this.frequencyData = new Uint8Array(this.analyser.frequencyBinCount)
+  }
+
+  setEffects(settings: AudioEffectsSettings, smooth = !this.audio.paused) {
+    this.settings = settings
+    if (!this.audioContext || !this.gainNode || !this.analyser)
+      return
+    if (!this.effects && settings.enabled) {
+      this.gainNode.disconnect(this.analyser)
+      this.effects = createEffects(this.audioContext, this.gainNode, this.analyser)
+    }
+    this.effects?.apply(settings, smooth && this.audioContext.state === 'running')
   }
 
   private applyGain(smooth = false) {
@@ -106,6 +123,8 @@ export class AudioPlayer {
       previous.removeAttribute('src')
       previous.load()
       void this.audioContext.close()
+      this.effects?.dispose()
+      this.effects = undefined
       this.audioContext = null
       this.gainNode = null
       this.sourceNode = null
@@ -246,6 +265,7 @@ export class AudioPlayer {
     return {
       url,
       contextState: this.audioContext?.state,
+      preampDb: this.effects?.getPreampDb(),
       sampleRate: this.audioContext?.sampleRate,
       normalization: url ? calculateNormalization(this.loudness) : null,
       appliedDb: url && this.gainNode ? 20 * Math.log10(this.gainNode.gain.value) : 0,
@@ -307,6 +327,8 @@ export class AudioPlayer {
     this.listeners.clear()
     if (this.audioContext) {
       this.audioContext.close()
+      this.effects?.dispose()
+      this.effects = undefined
       this.audioContext = null
     }
   }

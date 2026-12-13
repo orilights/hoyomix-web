@@ -87,6 +87,7 @@ History 模式，全部 `() => import(...)` 懒加载；`scrollBehavior` 返回�
 | --- | --- |
 | `main` | 专辑/产品列表、背景 `backgroundUrl`、搜索开关、专辑布局偏好 `albumLayoutMap`、随机歌单配置与结果、收藏 `favoriteSongIds`/`favoritePlaylistIds` |
 | `player` | 播放器状态机（见 §8） |
+| `audio-effects` | 音效开关、参数、均衡器草稿与自定义预设 |
 | `media-source` | 媒体源选择与延迟测速：`selectedSource` + 自动模式最低延迟节点 → `effectiveSource`；`testLatency()` 多轮 HEAD 测速取均值 |
 | `auth` | better-auth `useSession()` 派生 `user`/`isLoggedIn`；`requireLogin()` 守卫 |
 
@@ -124,8 +125,10 @@ notice store 将状态分为 `readKeys`（已读）和 `promptedKeys`（重要�
 ### 8.1 声音引擎（`utils/player.ts`）
 
 - 封装单个 `HTMLAudioElement`（`crossOrigin: anonymous`）。
-- Web Audio 链路为媒体元素 → `GainNode` → `AnalyserNode`（fftSize 256）→ 输出。频谱使用补偿后的信号。
-- 单曲音量平衡默认开启，依赖 AudioContext。禁用 AudioContext 时暂停音量平衡和频谱可视化，重新启用后恢复各自保存的开关状态。开启时根据媒体接口返回的整曲响度和真实峰值计算固定增益，目标 -18 LUFS，峰值上限 -1 dBTP，最大提升 6 dB。缺少数据时使用单位增益。切歌重置补偿，切换音质与备用源沿用同一首的测量值，用户音量独立保存。
+- Web Audio 链路为媒体元素 → 音量平衡 → 音效 → `AnalyserNode`（fftSize 256）→ 输出。频谱使用处理后的信号。
+- 音效（`utils/audio-effects.ts`）默认关闭，首次启用时创建前级、10 段均衡器、低音增强和立体声矩阵，关闭时淡回直通并断开处理支路。自动前级根据滤波器合成频响与立体声扩宽估算最大提升，有提升时额外衰减 1 dB，无法保证瞬时峰值。播放器信息中的响度估算只计算音量平衡。
+- 设置页和全屏播放器菜单共用音效面板。均衡器预设只保存频段与前级，声音增强各项独立。编辑预设会切到自定义草稿，切换预设保留草稿。
+- 单曲音量平衡默认开启，依赖 AudioContext。禁用 AudioContext 时暂停音量平衡、音效和频谱可视化，重新启用后恢复各自保存的开关状态。开启时根据媒体接口返回的整曲响度和真实峰值计算固定增益，目标 -18 LUFS，峰值上限 -1 dBTP，最大提升 6 dB。缺少数据时使用单位增益。切歌重置补偿，切换音质与备用源沿用同一首的测量值，用户音量独立保存。
 - 自定义事件 `on/off/emit`（play/pause/ended/error/bufferupdate/loading 等）。
 - **多 URL 故障切换**：`loadSong(urls)`，当前 URL 出错自动尝试下一个。
 - 全局单例 `getAudioPlayer()`。

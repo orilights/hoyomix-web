@@ -12,6 +12,7 @@ import { usePageSeo } from '@/composables/usePageSeo'
 import { appGithubRepoUrl, appVersion, audioQualityOptions, fullscreenBackgroundOptions, fullscreenCoverOptions, getAppDescription, getQualityName, lyricsFontSizeRange, lyricsFontWeightRange, mediaSourceRegionOptions } from '@/constants'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
+import { useEffectsStore } from '@/store/effects'
 import { useLanguageStore } from '@/store/language'
 import { useMainStore } from '@/store/main'
 import { useMediaSourceStore } from '@/store/media-source'
@@ -19,6 +20,8 @@ import { usePlayerStore } from '@/store/player'
 import { formatDateTime } from '@/utils/time'
 
 const store = useMainStore()
+const showEffects = ref(false)
+const effects = useEffectsStore()
 const player = usePlayerStore()
 const auth = useAuthStore()
 const mediaSource = useMediaSourceStore()
@@ -714,6 +717,14 @@ onMounted(() => {
             </div>
           </div>
 
+          <button class="flex w-full cursor-pointer items-center gap-2 text-left" aria-haspopup="dialog" @click="showEffects = true">
+            <span class="flex-1 text-lg font-bold">{{ t('Effects.title') }}</span>
+            <span class="max-w-1/2 truncate text-sm text-gray-600 dark:text-gray-400">
+              {{ !enableAudioContext ? t('PlayerInfo.needs_context') : !effects.enabled ? t('Settings.disabled') : effects.eq ? effects.name : t('Settings.enabled') }}
+            </span>
+            <LucideChevronRight class="size-4" />
+          </button>
+          <PlayerEffects v-model="showEffects" />
           <PlayerSpectrumSettings />
         </div>
       </section>

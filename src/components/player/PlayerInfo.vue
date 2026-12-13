@@ -2,10 +2,12 @@
 import { useIntervalFn } from '@vueuse/core'
 import { audioQualityOptions, getQualityName, mediaSourceRegionOptions } from '@/constants'
 import { t } from '@/i18n'
+import { useEffectsStore } from '@/store/effects'
 import { usePlayerStore } from '@/store/player'
 import { getAudioPlayer, normalizationLimits } from '@/utils/player'
 import { formatDuration } from '@/utils/time'
 
+const effects = useEffectsStore()
 const player = usePlayerStore()
 const audio = getAudioPlayer()
 const info = shallowRef(audio.getPlaybackInfo())
@@ -73,6 +75,16 @@ const normalizationStatus = computed(() => {
 const features = computed(() => [
   ['AudioContext API', context.value],
   [t('Settings.volume_normalization'), normalizationStatus.value],
+  [t('Effects.title'), effects.enabled && player.enableAudioContext && !info.value.sampleRate ? t('PlayerInfo.inactive') : feature(effects.enabled)],
+  ...(info.value.preampDb !== undefined
+    ? [
+        [t('Effects.eq'), effects.eq ? effects.name : enabled(false)],
+        [t('Effects.preamp'), effects.settings.auto ? `${db(info.value.preampDb)} · ${t('Effects.auto')}` : db(info.value.preampDb)],
+        ...(effects.bassOn ? [[t('Effects.bass'), `${effects.bass}%`]] : []),
+        ...(effects.widthOn ? [[t('Effects.width'), `${effects.width}%`]] : []),
+        ...(effects.balanceOn ? [[t('Effects.balance'), effects.balance ? `${effects.balance < 0 ? 'L' : 'R'} ${Math.abs(effects.balance)}%` : t('Effects.center')]] : []),
+      ]
+    : []),
   [t('PlayerFullscreen.spectrum_visualization'), feature(player.showSpectrum)],
   ['Media Session API', 'mediaSession' in navigator ? enabled(player.enableMediaSession) : t('PlayerInfo.unsupported')],
 ])

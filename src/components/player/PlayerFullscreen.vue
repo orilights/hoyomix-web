@@ -5,12 +5,14 @@ import { usePlayerLyrics } from '@/composables/usePlayerLyrics'
 import { usePlayerSheetDrag } from '@/composables/usePlayerSheetDrag'
 import { audioQualityOptions, fullscreenBackgroundOptions, getQualityLabel } from '@/constants'
 import { t } from '@/i18n'
+import { useEffectsStore } from '@/store/effects'
 import { usePlayerStore } from '@/store/player'
 import { getCoverUrl, isIOS } from '@/utils'
 import { fallbackCoverColors } from '@/utils/cover'
 import { getSleepTimerLabel } from '@/utils/sleep-timer'
 
 const router = useRouter()
+const effects = useEffectsStore()
 const player = usePlayerStore()
 const {
   currentSong,
@@ -48,6 +50,7 @@ const coverArtClasses = computed(() => ({
 const backgroundStyleLabel = computed(() => fullscreenBackgroundOptions.find(option => option.value === fullscreenBackgroundStyle.value)?.label)
 const showSleepTimer = ref(false)
 const showPlayerInfo = ref(false)
+const showEffects = ref(false)
 const sleepTimerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.sleepTimerNow))
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
 const coverMenu = ref<{ x: number, y: number } | null>(null)
@@ -97,12 +100,12 @@ function closePlayerMenu(restoreFocus = isMobileViewport.value) {
   }
 }
 
-async function openPlayerInfo() {
+async function openPlayerDialog(dialog: 'effects' | 'info') {
   closePlayerMenu(true)
   // 先将焦点还给菜单按钮，弹窗关闭时可返回原处。
   await nextTick()
   if (isFullscreen.value && currentSong.value)
-    showPlayerInfo.value = true
+    (dialog === 'effects' ? showEffects : showPlayerInfo).value = true
 }
 
 async function openPlayerMenu() {
@@ -324,6 +327,7 @@ watch(isFullscreen, (value) => {
     closePlayerMenu(false)
     showSleepTimer.value = false
     showPlayerInfo.value = false
+    showEffects.value = false
   }
 })
 watch(isMobileViewport, () => {
@@ -336,6 +340,7 @@ watch(currentSong, (song) => {
     closePlayerMenu(false)
     showSleepTimer.value = false
     showPlayerInfo.value = false
+    showEffects.value = false
   }
 })
 
@@ -461,7 +466,7 @@ function showImmersiveControls() {
   if (immersiveTimer)
     clearTimeout(immersiveTimer)
   immersiveTimer = null
-  if (showPlayerMenu.value || coverMenu.value || showSleepTimer.value || showPlayerInfo.value || (isMobileViewport.value && player.showPlaylist))
+  if (showPlayerMenu.value || coverMenu.value || showSleepTimer.value || showPlayerInfo.value || showEffects.value || (isMobileViewport.value && player.showPlaylist))
     return
   immersiveTimer = setTimeout(() => {
     player.setImmersiveControlsVisible(false)
@@ -481,7 +486,7 @@ function onImmersiveMovement() {
   onImmersiveActivity()
 }
 
-watch([isImmersive, showPlayerMenu, coverMenu, showSleepTimer, showPlayerInfo, () => isMobileViewport.value && player.showPlaylist], ([immersive]) => {
+watch([isImmersive, showPlayerMenu, coverMenu, showSleepTimer, showPlayerInfo, showEffects, () => isMobileViewport.value && player.showPlaylist], ([immersive]) => {
   if (immersive) {
     showImmersiveControls()
   }
@@ -797,7 +802,12 @@ function onHeaderTouchEnd(cancelled = false) {
                     <LucideCheck v-if="spectrumActive" class="size-4 text-blue-400" />
                   </button>
                   <div class="my-1 border-t border-white/15" />
-                  <button type="button" role="menuitem" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerInfo">
+                  <button type="button" role="menuitem" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerDialog('effects')">
+                    <LucideSlidersHorizontal class="size-4 shrink-0" />
+                    <span class="flex-1">{{ t('Effects.title') }}</span>
+                    <LucideCheck v-if="enableAudioContext && effects.enabled" class="size-4 text-blue-400" />
+                  </button>
+                  <button type="button" role="menuitem" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerDialog('info')">
                     <LucideInfo class="size-4 shrink-0" />
                     <span class="flex-1">{{ t('PlayerInfo.title') }}</span>
                   </button>
@@ -1039,7 +1049,12 @@ function onHeaderTouchEnd(cancelled = false) {
                 <LucideCheck v-if="spectrumActive" class="size-4 text-blue-400" />
               </button>
               <div class="my-1 border-t border-white/15" />
-              <button type="button" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerInfo">
+              <button type="button" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerDialog('effects')">
+                <LucideSlidersHorizontal class="size-4 shrink-0" />
+                <span class="flex-1">{{ t('Effects.title') }}</span>
+                <LucideCheck v-if="enableAudioContext && effects.enabled" class="size-4 text-blue-400" />
+              </button>
+              <button type="button" class="player-menu-item" aria-haspopup="dialog" @click="openPlayerDialog('info')">
                 <LucideInfo class="size-4 shrink-0" />
                 <span class="flex-1">{{ t('PlayerInfo.title') }}</span>
               </button>
@@ -1112,6 +1127,7 @@ function onHeaderTouchEnd(cancelled = false) {
       </Transition>
     </div>
   </Transition>
+  <PlayerEffects v-model="showEffects" />
   <PlayerSleepTimer v-model="showSleepTimer" />
   <AppDialog v-model="showPlayerInfo" :title="t('PlayerInfo.title')" size="md">
     <PlayerInfo />
