@@ -5,7 +5,7 @@ import { toast } from 'vue-sonner'
 import SongQueueAddDialog from '@/components/SongQueueAddDialog.vue'
 import { useAlbumInfoQuery, useCommentThreadsQuery, usePlaylistDetailQuery, useSongInfoQuery } from '@/composables/queries'
 import { usePageSeo } from '@/composables/usePageSeo'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { asyncFadeHeightKey } from '@/constants/async-fade'
 import { vPageEnter } from '@/directives/page-enter'
 import { t } from '@/i18n'
@@ -267,7 +267,7 @@ const showEditCreditsDialog = ref(false)
 const showEditSongTagsDialog = ref(false)
 const showMyRequestsDialog = ref(false)
 const requestPage = ref(1)
-const { pendingRequest } = usePendingSongEditRequest(musicId)
+const { pendingRequest } = usePendingEditRequest('song', musicId)
 const requestParams = computed(() => ({ resourceType: 'song' as const, resourceId: musicId.value, page: requestPage.value, limit: 10 }))
 function openMyRequests() {
   if (!auth.requireLogin())

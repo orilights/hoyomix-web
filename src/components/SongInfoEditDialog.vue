@@ -2,7 +2,7 @@
 import type { SongInfoChange } from '@/types/core'
 import { toast } from 'vue-sonner'
 import { submitSongInfoEditApi } from '@/api/music'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{
 
 const auth = useAuthStore()
 const visible = defineModel<boolean>({ required: true })
-const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingSongEditRequest(computed(() => props.songId), visible)
+const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingEditRequest('song', computed(() => props.songId), visible)
 
 const nameInput = ref('')
 const descriptionInput = ref('')

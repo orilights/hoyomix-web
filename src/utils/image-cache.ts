@@ -1,7 +1,7 @@
 import { resourceBase } from '@/constants'
 import { LocalizedError } from '@/i18n/error'
 
-export interface ImageCacheStats {
+interface ImageCacheStats {
   bytes: number
   count: number
   maxBytes: number

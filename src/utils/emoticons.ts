@@ -1,6 +1,6 @@
 import type { Emoticon, EmoticonGroup } from '../types/emoticon'
 
-export interface CommentContentPart {
+interface CommentContentPart {
   text: string
   image?: Emoticon
 }

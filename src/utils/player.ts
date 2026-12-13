@@ -18,7 +18,7 @@ function calculateNormalization(loudness?: SongLoudness | null) {
   return { ...loudness, desiredDb, headroomDb, gainDb }
 }
 
-export function trackGain(loudness?: SongLoudness | null) {
+function trackGain(loudness?: SongLoudness | null) {
   const normalization = calculateNormalization(loudness)
   return normalization ? 10 ** (normalization.gainDb / 20) : 1
 }
@@ -36,7 +36,7 @@ type PlayerEventType
 
 type PlayerEventCallback = (...args: any[]) => void
 
-export class AudioPlayer {
+class AudioPlayer {
   private audio: HTMLAudioElement
   private audioEvents = new AbortController()
   private audioContext: AudioContext | null = null

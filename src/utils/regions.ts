@@ -1,6 +1,6 @@
 import type { MapTreeNode } from '@/types/core'
 
-export interface RegionPathNode {
+interface RegionPathNode {
   id: number
   name: string
 }

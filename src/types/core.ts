@@ -36,7 +36,7 @@ export interface SongMapInfo {
   note?: string | null
 }
 
-export interface MapSongItem extends PlaylistSongItem {
+interface MapSongItem extends PlaylistSongItem {
   matchedRegions: { id: number, path: string[], note: string | null }[]
 }
 
@@ -221,7 +221,7 @@ export interface SongMediaResponse {
   medias: SongMediaItemResponse[]
 }
 
-export type PlaylistReviewStatus = 'none' | 'pending' | 'approved' | 'rejected'
+type PlaylistReviewStatus = 'none' | 'pending' | 'approved' | 'rejected'
 
 export interface PlaylistReview {
   id: number

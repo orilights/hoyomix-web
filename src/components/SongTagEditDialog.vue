@@ -3,7 +3,7 @@ import type { SongTag } from '@/types/song-tag'
 import { toast } from 'vue-sonner'
 import { submitSongTagEditApi } from '@/api/song-tags'
 import { useSongLyricLanguagesQuery, useSongTagsQuery } from '@/composables/queries'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { groupSongTags } from '@/types/song-tag'
@@ -16,7 +16,7 @@ const auth = useAuthStore()
 const { data, isPending, isError, refetch } = useSongTagsQuery(visible)
 const lyricLanguages = useSongLyricLanguagesQuery(computed(() => props.songId), visible)
 const possibleLanguages = computed(() => lyricLanguages.isError.value ? [] : lyricLanguages.data.value?.languages ?? [])
-const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingSongEditRequest(computed(() => props.songId), visible)
+const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingEditRequest('song', computed(() => props.songId), visible)
 const selected = ref<number[]>([])
 const original = ref<number[]>([])
 const submitting = ref(false)

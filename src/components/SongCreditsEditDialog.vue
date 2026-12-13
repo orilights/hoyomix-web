@@ -4,7 +4,7 @@ import { refDebounced } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { submitSongCreditsEditApi } from '@/api/music'
 import { useArtistInfoQuery, useCreditInfoQuery, useSearchQuery } from '@/composables/queries'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 
@@ -12,7 +12,7 @@ const props = defineProps<{ songId: number }>()
 const emit = defineEmits<{ success: [] }>()
 const visible = defineModel<boolean>({ required: true })
 const auth = useAuthStore()
-const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingSongEditRequest(computed(() => props.songId), visible)
+const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingEditRequest('song', computed(() => props.songId), visible)
 const { data, isPending, isError, refetch } = useCreditInfoQuery(computed(() => visible.value ? props.songId : null), ref('song'))
 
 interface Credit { name: string, role: string }

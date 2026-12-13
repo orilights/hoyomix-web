@@ -1,7 +1,7 @@
 import type { Comment, CommentApiResponse, CommentListData, CommentLocation, CommentThreadsData, VoteType } from '@/types/comment'
 import { userApiBase } from '@/constants'
 
-export const COMMENT_THREAD_PAGE_SIZE = 20
+const COMMENT_THREAD_PAGE_SIZE = 20
 export const COMMENT_REPLY_PAGE_SIZE = 10
 
 export class CommentApiError extends Error {

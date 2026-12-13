@@ -57,7 +57,7 @@ export function getQualityName(q: number): string {
 }
 
 // 媒体源区域标签配置（名称与徽标样式）
-export interface MediaSourceRegionOption {
+interface MediaSourceRegionOption {
   value: string
   label: string
   badgeClass: string
@@ -92,7 +92,6 @@ export const artistTypeSort = [
   '人声',
 ]
 
-export const lyricTimeRegex = /\[\d{2}:\d{2}\.\d{2,3}(?:\.\d{3})?\]/
 export const lyricsFontSizeRange = { min: 12, max: 48 }
 export const lyricsFontWeightRange = { min: 300, max: 700, step: 100 }
 export const defaultLyricsDisplay = {

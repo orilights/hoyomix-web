@@ -4,7 +4,7 @@ import type { LibraryVideo, VideoTagData } from '@/types/tag'
 import type { VideoLink } from '@/utils/video-links'
 import { toast } from 'vue-sonner'
 import { submitSongTagsEditApi } from '@/api/music'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { videoPatch } from '@/utils/video-links'
@@ -14,7 +14,7 @@ const props = defineProps<{ songId: number, game: string, tags: TagInfo[] }>()
 const emit = defineEmits<{ success: [] }>()
 const visible = defineModel<boolean>({ required: true })
 const auth = useAuthStore()
-const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingSongEditRequest(computed(() => props.songId), visible)
+const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingEditRequest('song', computed(() => props.songId), visible)
 const original = ref<VideoLink[]>([])
 const draft = ref<VideoLink[]>([])
 const target = ref<{ video?: VideoLink, index?: number }>()

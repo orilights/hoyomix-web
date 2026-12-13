@@ -31,7 +31,7 @@ export function getProductIconUrl(productName: string, size?: string) {
   return `/images/icon/${code}.png`
 }
 
-export function isMobile() {
+function isMobile() {
   const ua = navigator.userAgent
   return mobileUserAgentRegex.test(ua)
 }
@@ -45,10 +45,6 @@ export function isIOS() {
     )
 }
 
-export function toBase64(text: string) {
-  return window.btoa(text)
-}
-
 export function goNeteaseClient(params: NeteaseClientSchemeParams) {
   if (isMobile()) {
     // 唤起网易云音乐 App
@@ -56,19 +52,9 @@ export function goNeteaseClient(params: NeteaseClientSchemeParams) {
   }
   else {
     // 唤起网易云音乐 PC 客户端
-    const data = toBase64(JSON.stringify(params))
+    const data = window.btoa(JSON.stringify(params))
     window.open(`orpheus://${data}`, '_blank')
   }
-}
-
-export function getRandomString(length: number) {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-  let result = ''
-  for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * chars.length)
-    result += chars.charAt(randomIndex)
-  }
-  return result
 }
 
 // 清洗搜索高亮 HTML，仅保留 <em> 标签，转义其他 HTML

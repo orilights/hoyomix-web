@@ -14,7 +14,7 @@ export function parseSongMediaResponse(response: SongMediaResponse): SongMediaIt
 }
 
 // 根据目标音质选择 URL 列表，优先降级、其次升级
-export function selectMediaUrls(items: SongMediaItem[], quality: AudioQuality): string[] {
+function selectMediaUrls(items: SongMediaItem[], quality: AudioQuality): string[] {
   const targetKey = getQualityKey(quality)
   const matched = items.filter(i => getQualityKey(i.quality) === targetKey).map(i => i.url)
   if (matched.length > 0)
