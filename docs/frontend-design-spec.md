@@ -35,7 +35,7 @@ src/
 ├── main.ts         # 应用入口（装配 router/pinia/vue-query/scrollbars）
 ├── App.vue         # 全局壳：BackgroundLayer + Header + 路由视图 + 播放器 + Toaster
 ├── api/            # 按业务拆分接口（music / comment / notification / emoticon / media / misc）
-├── composables/queries.ts  # vue-query hooks（useXxxQuery）
+├── composables/queries.ts  # Vue Query 统一入口，queries/ 按业务实现 Hook
 ├── store/          # Pinia：main、player、auth、media-source
 ├── router/         # routes.ts（懒加载路由表）+ index.ts
 ├── views/          # 页面级组件
@@ -113,7 +113,7 @@ notice store 将状态分为 `readKeys`（已读）和 `promptedKeys`（重要�
 
 - 全局 `queryClient`：`staleTime 5min`、`retry 1`、`refetchOnWindowFocus: false`。
 - 各查询定制 `staleTime`（专辑 10min、歌词 30min、公告 1h 等），用 `computed` queryKey 与 `enabled` 控制。
-- 新接口流程：`api/` 对应业务文件加函数 → `queries.ts` 加 hook → 组件调用 hook。
+- 新接口流程：`api/` 对应业务文件加函数 → 在 `composables/queries/` 按业务添加 Hook，由 `queries.ts` 统一导出 → 组件调用 hook。
 - 环境变量 → 常量：`apiBase`、`resourceBase`、`userApiBase`、`feedbackPageUrl`。
 
 ---
@@ -253,7 +253,7 @@ Toaster（全局提示）
 
 ## 14. 一致性约定（开发注意）
 
-1. 新查询一律进 `composables/queries.ts`；纯函数放 `utils/`。
+1. 新查询按业务放入 `composables/queries/`，从 `composables/queries.ts` 统一导出；纯函数放 `utils/`。
 2. 全局共享的查询结果用 `watch(..., { immediate: true })` 反填 Pinia。
 3. 样式优先 UnoCSS 工具类；定制滚动条/过渡放 `assets/style.css`。
 4. 图标用 `Lucide*`，品牌图标放 `components/icon`。
