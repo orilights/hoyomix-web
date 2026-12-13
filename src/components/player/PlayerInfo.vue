@@ -80,6 +80,7 @@ const features = computed(() => [
     ? [
         [t('Effects.eq'), effects.eq ? effects.name : enabled(false)],
         [t('Effects.preamp'), effects.settings.auto ? `${db(info.value.preampDb)} · ${t('Effects.auto')}` : db(info.value.preampDb)],
+        ...(effects.reverbOn ? [[t('Effects.reverb'), `${t(`Effects.${effects.room}`)} · ${effects.mix}%`]] : []),
         ...(effects.bassOn ? [[t('Effects.bass'), `${effects.bass}%`]] : []),
         ...(effects.widthOn ? [[t('Effects.width'), `${effects.width}%`]] : []),
         ...(effects.balanceOn ? [[t('Effects.balance'), effects.balance ? `${effects.balance < 0 ? 'L' : 'R'} ${Math.abs(effects.balance)}%` : t('Effects.center')]] : []),

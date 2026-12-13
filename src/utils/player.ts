@@ -85,7 +85,7 @@ export class AudioPlayer {
       this.gainNode.disconnect(this.analyser)
       this.effects = createEffects(this.audioContext, this.gainNode, this.analyser)
     }
-    this.effects?.apply(settings, smooth && this.audioContext.state === 'running')
+    this.effects?.apply(settings, smooth && this.audioContext.state === 'running', !this.audio.paused && !this.audio.seeking)
   }
 
   private applyGain(smooth = false) {
@@ -151,8 +151,21 @@ export class AudioPlayer {
     const listen = (event: keyof HTMLMediaElementEventMap, callback: () => void) => {
       this.audio.addEventListener(event, callback, { signal: this.audioEvents.signal })
     }
-    listen('play', () => this.emit('play'))
-    listen('pause', () => this.emit('pause'))
+    const restoreReverb = () => {
+      if (this.settings && !this.audio.paused && !this.audio.seeking)
+        this.effects?.restoreReverb(this.settings)
+    }
+    listen('seeking', () => this.effects?.clearReverb())
+    listen('seeked', restoreReverb)
+    listen('play', () => {
+      restoreReverb()
+      this.emit('play')
+    })
+    listen('pause', () => {
+      if (this.audio.paused)
+        this.effects?.clearReverb()
+      this.emit('pause')
+    })
     listen('ended', () => this.emit('ended'))
     listen('canplay', () => this.emit('canplay'))
 
@@ -205,6 +218,7 @@ export class AudioPlayer {
   private async loadUrl(url: string) {
     this.emit('loading', true)
 
+    this.effects?.clearReverb()
     this.audio.src = url
     this.audio.load()
   }

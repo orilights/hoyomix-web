@@ -1,3 +1,6 @@
+import type { ReverbSettings } from './reverb'
+import { createReverb } from './reverb'
+
 export const bands = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 
 export interface Equalizer {
@@ -12,6 +15,7 @@ export interface AudioEffectsSettings extends Equalizer {
   bass: number
   width: number
   balance: number
+  reverb?: ReverbSettings
 }
 
 function createFilters(context: BaseAudioContext) {
@@ -49,7 +53,9 @@ function createMeter(rate: number) {
           db[j] = db[j]! + 20 * Math.log10(magnitude[j]!)
       })
       // 声道矩阵每行绝对值之和为 max(1, width)，扩宽时也要预留余量。
-      const boost = Math.max(0, ...db) + 20 * Math.log10(Math.max(1, settings.width / 100))
+      // 湿声按两倍参考幅度预留混合余量，实际瞬时峰值仍取决于信号。
+      const mixGain = 1 + (settings.reverb?.mix ?? 0)
+      const boost = Math.max(0, ...db) + 20 * Math.log10(Math.max(1, settings.width / 100) * mixGain)
       const autoDb = boost > 0.001 ? -Math.ceil((boost + 1) * 10) / 10 : 0
       return { curve: db.subarray(0, hz.length), preamp: settings.auto ? autoDb : settings.preamp }
     },
@@ -74,7 +80,8 @@ export function createEffects(context: BaseAudioContext, input: AudioNode, outpu
   const splitter = context.createChannelSplitter(2)
   const merger = context.createChannelMerger(2)
   input.connect(dry).connect(output)
-  filters.reduce<AudioNode>((source, filter) => source.connect(filter), preamp).connect(splitter)
+  const filtered = filters.reduce<AudioNode>((source, filter) => source.connect(filter), preamp)
+  const reverb = createReverb(context, filtered, splitter)
   const matrix = Array.from({ length: 4 }, (_, i) => {
     const gain = context.createGain()
     splitter.connect(gain, i % 2)
@@ -87,7 +94,7 @@ export function createEffects(context: BaseAudioContext, input: AudioNode, outpu
   let active = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  function apply(settings: AudioEffectsSettings, smooth: boolean) {
+  function apply(settings: AudioEffectsSettings, smooth: boolean, playing = true) {
     const now = context.currentTime
     function set(param: AudioParam, target: number, fade = false) {
       const current = param.value
@@ -111,6 +118,7 @@ export function createEffects(context: BaseAudioContext, input: AudioNode, outpu
       set(wet.gain, active ? 1 : 0, true)
       if (!active) {
         timer = setTimeout(() => {
+          reverb.clear()
           input.disconnect(preamp)
           wet.disconnect(output)
           connected = false
@@ -120,6 +128,10 @@ export function createEffects(context: BaseAudioContext, input: AudioNode, outpu
     if (!active)
       return
 
+    if (playing)
+      reverb.apply(settings.reverb, smooth && connected)
+    else
+      reverb.clear()
     const { preamp: db } = measureEffects(settings, context.sampleRate)
     set(preamp.gain, 10 ** (db / 20))
     filterGains(settings).forEach((gain, i) => set(filters[i]!.gain, gain))
@@ -138,6 +150,14 @@ export function createEffects(context: BaseAudioContext, input: AudioNode, outpu
   return {
     apply,
     getPreampDb: () => active ? 20 * Math.log10(preamp.gain.value) : undefined,
-    dispose: () => clearTimeout(timer),
+    clearReverb: reverb.clear,
+    restoreReverb(settings: AudioEffectsSettings) {
+      if (active)
+        reverb.apply(settings.reverb, false)
+    },
+    dispose() {
+      clearTimeout(timer)
+      reverb.clear()
+    },
   }
 }

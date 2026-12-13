@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import { Church, House, Landmark, Mic, Sparkles, Theater } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { t } from '@/i18n'
 import { useEffectsStore } from '@/store/effects'
 import { usePlayerStore } from '@/store/player'
 import { bands, measureEffects } from '@/utils/audio-effects'
 import { getAudioPlayer } from '@/utils/player'
+import { rooms } from '@/utils/reverb'
 
 const visible = defineModel<boolean>({ required: true })
 const player = usePlayerStore()
 const effects = useEffectsStore()
 const mobile = useMediaQuery('(max-width: 767px)')
-const tab = ref<'eq' | 'enhance'>('eq')
+const tabs = ['eq', 'enhance', 'reverb'] as const
+const tab = ref<typeof tabs[number]>('eq')
+const roomIcons = { studio: Mic, room: House, hall: Landmark, theatre: Theater, church: Church, ethereal: Sparkles }
 const modules = ['bass', 'width', 'balance'] as const
 const gradient = useId()
 const sampleRate = ref<number>()
@@ -74,8 +78,8 @@ function formatBalance(value: number) {
       <template v-else>
         <div class="mb-4 flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/8">
           <button
-            v-for="key in (['eq', 'enhance'] as const)" :key="key" :aria-pressed="tab === key"
-            class="flex-1 cursor-pointer rounded-lg py-2 font-medium"
+            v-for="key in tabs" :key="key" :aria-pressed="tab === key"
+            class="flex-1 cursor-pointer rounded-lg py-2 text-xs font-medium sm:text-sm"
             :class="tab === key ? 'bg-white shadow-sm text-blue-600 dark:bg-gray-700 dark:text-blue-300' : 'text-gray-500 dark:text-gray-400'"
             @click="tab = key"
           >
@@ -121,7 +125,7 @@ function formatBalance(value: number) {
             </label>
           </div>
         </div>
-        <div v-else class="divide-y divide-gray-200 dark:divide-gray-700">
+        <div v-else-if="tab === 'enhance'" class="divide-y divide-gray-200 dark:divide-gray-700">
           <section v-for="key in modules" :key="key" class="py-4">
             <div class="flex items-center gap-3">
               <span class="flex-1 font-medium">{{ t(`Effects.${key}`) }}</span>
@@ -147,6 +151,38 @@ function formatBalance(value: number) {
             </div>
           </section>
         </div>
+        <section v-else class="space-y-5 py-2">
+          <div class="flex items-center justify-between">
+            <span class="font-medium">{{ t('Effects.reverb') }}</span>
+            <EffectSwitch v-model="effects.reverbOn" :label="t('Effects.reverb')" />
+          </div>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+            <button
+              v-for="(room, key) in rooms" :key="key" type="button"
+              :aria-pressed="effects.room === key" :disabled="!effects.reverbOn"
+              class="flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:py-4"
+              :class="effects.room === key
+                ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
+                : 'border-gray-200 dark:border-gray-700 enabled:hover:border-blue-400'"
+              @click="effects.room = key"
+            >
+              <component :is="roomIcons[key]" class="mb-1 size-5" />
+              <span class="font-medium">{{ t(`Effects.${key}`) }}</span>
+              <span class="text-xs opacity-75">{{ t('Effects.decay') }} {{ room.decay }} s</span>
+            </button>
+          </div>
+          <label class="block">
+            <span class="flex items-center justify-between">
+              <span class="font-medium">{{ t('Effects.mix') }}</span>
+              <span>{{ effects.mix }}%</span>
+            </span>
+            <input
+              v-model.number="effects.mix" type="range" min="0" max="100" step="1"
+              :aria-label="t('Effects.mix')" :aria-valuetext="`${effects.mix}%`" :disabled="!effects.reverbOn"
+              class="mt-2 h-8 w-full cursor-pointer accent-blue-500 disabled:cursor-not-allowed"
+            >
+          </label>
+        </section>
         <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
           <span>{{ t('Effects.preamp') }}</span>
           <input

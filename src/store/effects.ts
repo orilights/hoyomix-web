@@ -1,6 +1,8 @@
 import type { AudioEffectsSettings, Equalizer } from '@/utils/audio-effects'
+import type { Room } from '@/utils/reverb'
 import { t } from '@/i18n'
 import { bands } from '@/utils/audio-effects'
+import { rooms } from '@/utils/reverb'
 
 const presets = {
   flat: bands.map(() => 0),
@@ -34,6 +36,9 @@ export const useEffectsStore = defineStore('audio-effects', () => {
   const bassOn = ref(false)
   const widthOn = ref(false)
   const balanceOn = ref(false)
+  const reverbOn = ref(false)
+  const room = ref<Room>('hall')
+  const mix = ref(15)
   const builtins = computed(() => (Object.keys(presets) as (keyof typeof presets)[]).map(id => ({
     id,
     name: t(`Effects.${id}`),
@@ -50,6 +55,9 @@ export const useEffectsStore = defineStore('audio-effects', () => {
     bass: bassOn.value ? bass.value : 0,
     width: widthOn.value ? width.value : 100,
     balance: balanceOn.value ? balance.value : 0,
+    reverb: reverbOn.value && Object.hasOwn(rooms, room.value) && mix.value > 0
+      ? { room: room.value, mix: Math.min(1, mix.value / 100) }
+      : undefined,
   }))
 
   function edit() {
@@ -84,6 +92,9 @@ export const useEffectsStore = defineStore('audio-effects', () => {
     bassOn,
     widthOn,
     balanceOn,
+    reverbOn,
+    room,
+    mix,
     builtins,
     name,
     settings,
@@ -91,5 +102,5 @@ export const useEffectsStore = defineStore('audio-effects', () => {
     save,
   }
 }, {
-  persist: { pick: ['enabled', 'eq', 'draft', 'selected', 'saved', 'bass', 'width', 'balance', 'bassOn', 'widthOn', 'balanceOn'] },
+  persist: { pick: ['enabled', 'eq', 'draft', 'selected', 'saved', 'bass', 'width', 'balance', 'bassOn', 'widthOn', 'balanceOn', 'reverbOn', 'room', 'mix'] },
 })
