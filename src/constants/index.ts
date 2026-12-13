@@ -40,7 +40,7 @@ export const audioQualityOptions: { value: AudioQuality, label: string, key: str
   }, key: 'mp3_320', desc: 'MP3 320kbps' },
   { value: 1, get label() {
     return t('index.standard')
-  }, key: 'mp3_128', desc: 'MP3 128kbps' },
+  }, key: 'opus_96', desc: 'Opus 96kbps' },
 ]
 
 export function getQualityLabel(q: AudioQuality): string {

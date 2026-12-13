@@ -2,9 +2,18 @@ import type { AlbumInfo, PlaylistSongItem, SongListItemInfo, SongMediaResponse }
 import type { AudioQuality, SongMediaItem } from '@/types/player'
 import { audioQualityOptions, getQualityKey } from '@/constants'
 
+// 标准音质使用 Ogg Opus，旧内核可能只支持其他容器中的 Opus。
+let supportsOggOpus: boolean | undefined
+export function canPlayQuality(quality: number): boolean {
+  if (quality !== 1)
+    return true
+  supportsOggOpus ??= !!document.createElement('audio').canPlayType('audio/ogg; codecs="opus"')
+  return supportsOggOpus
+}
+
 // 将服务端返回的媒体信息映射为播放器内部结构
 export function parseSongMediaResponse(response: SongMediaResponse): SongMediaItem[] {
-  return response.medias.map(item => ({
+  return response.medias.filter(item => canPlayQuality(item.quality)).map(item => ({
     sourceName: item.sourceName,
     region: item.region,
     quality: item.quality as AudioQuality,

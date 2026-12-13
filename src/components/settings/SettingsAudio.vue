@@ -4,6 +4,7 @@ import { audioQualityOptions, getQualityName, mediaSourceRegionOptions } from '@
 import { t } from '@/i18n'
 import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
+import { canPlayQuality } from '@/utils/player-utils'
 
 const player = usePlayerStore()
 const { quality } = storeToRefs(player)
@@ -28,9 +29,9 @@ function qualityText(qualities: number[]): string {
 // 音频质量选项：使用所有媒体源支持的质量（并集）进行过滤；媒体源未加载时显示全部
 const availableQualityOptions = computed(() => {
   if (!mediaSource.isLoaded || mediaSource.sources.length === 0)
-    return audioQualityOptions
+    return audioQualityOptions.filter(o => canPlayQuality(o.value))
   const supported = new Set(mediaSource.sources.flatMap(s => s.supportedQualities))
-  return audioQualityOptions.filter(o => supported.has(o.value))
+  return audioQualityOptions.filter(o => supported.has(o.value) && canPlayQuality(o.value))
 })
 </script>
 
