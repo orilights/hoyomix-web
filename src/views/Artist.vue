@@ -65,13 +65,15 @@ const albumsFiltered = computed(() => {
 
 const artistInfoResolved = computed(() => artistInfo.value as ArtistInfo | undefined)
 
+const artistProducts = computed(() => store.sortProductKeys(artistInfo.value?.products ?? []))
+
 usePageSeo({
   title: artistName,
   description: computed(() => {
     const info = artistInfoResolved.value
     if (!info)
       return null
-    const products = info.products.map(p => getProductName(p)).join('、')
+    const products = artistProducts.value.map(p => getProductName(p)).join('、')
     return t('Artist.contributed_to_the_music_of', { p0: info.name, p1: info.isFormerHoyomix ? t('Artist.former_hoyomix_member') : info.isHoyomix ? t('Artist.hoyomix_team_member') : '', p2: products })
   }),
   path: computed(() => (artistName.value ? `/artist/${artistName.value}` : null)),
@@ -188,7 +190,7 @@ onMounted(() => {
         </div>
         <div v-if="artistInfo" class="flex flex-col gap-0.5">
           <button
-            v-for="product in artistInfo.products" :key="product"
+            v-for="product in artistProducts" :key="product"
             class="flex items-center px-2 py-1.5 rounded-lg transition-colors cursor-pointer text-left"
             :class="selectedProduct === product ? 'bg-black/10 dark:bg-white/10 font-medium' : 'hover:bg-gray-500/15'"
             @click="selectedProduct = selectedProduct === product ? null : product; selectedRole = null"

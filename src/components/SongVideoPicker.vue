@@ -11,7 +11,7 @@ const props = defineProps<{ game: string, used: Set<string>, multiple: boolean }
 const emit = defineEmits<{ select: [videos: LibraryVideo[]], close: [] }>()
 const main = useMainStore()
 const sources = useVideoSourcesQuery()
-const games = computed(() => [...new Set(sources.data.value?.items.map(s => s.sourceName))])
+const games = computed(() => main.sortProductKeys([...new Set(sources.data.value?.items.map(s => s.sourceName))]))
 const gameOptions = computed(() => [
   { value: '', label: t('SongVideoEditDialog.games') },
   ...games.value.map(code => ({ value: code, label: main.productNameMap[code] || code })),

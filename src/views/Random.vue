@@ -39,8 +39,6 @@ const showAlbumsDialog = ref(false)
 const showCreatePlaylistDialog = ref(false)
 const showSelectPlaylistDialog = ref(false)
 
-const { productList: appProductList } = storeToRefs(store)
-
 function normalizePlaylistLimit(value: number) {
   return Math.max(10, Math.min(200, Math.round((Number.isFinite(value) ? value : 20) / 5) * 5))
 }
@@ -60,10 +58,6 @@ watch(randomPlaylistMinDuration, (value) => {
   if (value !== duration)
     randomPlaylistMinDuration.value = duration
 }, { immediate: true })
-
-const productList = computed(() =>
-  appProductList.value.map(p => ({ key: p.alias, name: p.name })),
-)
 
 const songIds = computed(() => randomPlaylist.value.map(s => s.songId))
 const playlistItems = computed<PlaylistItem[]>(() => randomPlaylist.value as unknown as PlaylistItem[])
@@ -184,13 +178,13 @@ onMounted(() => {
               </label>
               <div class="flex flex-wrap gap-2">
                 <button
-                  v-for="p in productList"
-                  :key="p.key"
+                  v-for="p in store.productList"
+                  :key="p.alias"
                   class="px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer"
-                  :class="randomPlaylistProducts.includes(p.key)
+                  :class="randomPlaylistProducts.includes(p.alias)
                     ? 'bg-blue-500 text-white border-blue-500'
                     : 'bg-white dark:bg-[var(--theme-surface)] text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-blue-300'"
-                  @click="toggleProduct(p.key)"
+                  @click="toggleProduct(p.alias)"
                 >
                   {{ p.name }}
                 </button>

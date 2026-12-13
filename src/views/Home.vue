@@ -34,32 +34,6 @@ const totalDuration = computed(() =>
   albumList.value.reduce((acc, a) => acc + Number(a.totalDuration), 0),
 )
 
-const products = computed(() => {
-  const countMap = new Map<string, {
-    albumCount: number
-    songCount: number
-  }>()
-  for (const a of albumList.value) {
-    const existing = countMap.get(a.productName)
-    if (existing) {
-      existing.albumCount++
-      existing.songCount += a.songCount
-    }
-    else {
-      countMap.set(a.productName, { albumCount: 1, songCount: a.songCount })
-    }
-  }
-  return productList.value
-    .map(product => ({
-      productName: product.name,
-      name: product.name,
-      songCount: countMap.get(product.name),
-    }))
-    .sort((a, b) => (b.songCount?.songCount ?? 0) - (a.songCount?.songCount ?? 0))
-})
-
-const totalProducts = computed(() => products.value.length)
-
 function handleWheel(event: WheelEvent) {
   const scrollbar = playlistScrollContainer.value?.getElement()
   const container = scrollbar?.querySelector('div[data-overlayscrollbars-contents]')
@@ -286,18 +260,18 @@ onMounted(() => {
       </div>
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-3">
         <RouterLink
-          v-for="product in products"
-          :key="product.productName"
-          :to="{ name: 'ProductInfo', params: { name: product.productName } }"
+          v-for="product in productList"
+          :key="product.name"
+          :to="{ name: 'ProductInfo', params: { name: product.name } }"
           class="flex items-center gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
         >
-          <LazyImg class="size-12 rounded-full shadow" :src="getProductIconUrl(product.productName)" />
+          <LazyImg class="size-12 rounded-full shadow" :src="getProductIconUrl(product.name)" />
           <div class="min-w-0">
             <div class="font-medium truncate">
               {{ product.name }}
             </div>
             <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              {{ t('Home.albums_songs', { p0: product.songCount?.albumCount, p1: product.songCount?.songCount }) }}
+              {{ t('Home.albums_songs', { p0: product.albumCount, p1: product.songCount }) }}
             </div>
           </div>
         </RouterLink>
@@ -347,7 +321,7 @@ onMounted(() => {
             {{ t('Home.games_covered') }}
           </div>
           <div class="text-2xl md:text-3xl font-bold mt-1">
-            {{ formatNumber(totalProducts) }}
+            {{ formatNumber(productList.length) }}
           </div>
         </div>
       </div>

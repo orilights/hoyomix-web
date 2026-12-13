@@ -22,15 +22,6 @@ const tagQuery = useSongTagQuery(code)
 const { data, isPending, isFetching, isError, refetch } = useSongTagSongsQuery(code, params)
 const playbackQuery = useSongTagPlaybackQuery()
 const canPlay = computed(() => !isFetching.value && !isError.value && !tagQuery.isPending.value && !tagQuery.isError.value && !playbackQuery.isPending.value && !!data.value?.items.length)
-const products = computed(() => store.productList
-  .map((product, index) => ({
-    ...product,
-    index,
-    count: store.albumList
-      .filter(album => album.productName === product.name)
-      .reduce((sum, album) => sum + album.songCount, 0),
-  }))
-  .sort((a, b) => b.count - a.count || a.index - b.index))
 function updateQuery(patch: Record<string, string | undefined>) {
   void router.push({ query: { ...route.query, page: undefined, ...patch } })
 }
@@ -78,7 +69,7 @@ onMounted(() => store.setBackground())
         <span>{{ t('search.game') }}</span>
         <AppSelect
           :model-value="productId ?? ''"
-          :options="[{ value: '', label: t('SongTagDetail.all_games') }, ...products.map(product => ({ value: product.productId, label: product.name }))]"
+          :options="[{ value: '', label: t('SongTagDetail.all_games') }, ...store.productList.map(product => ({ value: product.productId, label: product.name }))]"
           :aria-label="t('search.game')"
           class="max-w-52"
           @update:model-value="updateQuery({ productId: String($event) || undefined })"

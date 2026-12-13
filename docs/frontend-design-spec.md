@@ -90,6 +90,8 @@ History 模式，全部 `() => import(...)` 懒加载；`scrollBehavior` 返回�
 | `media-source` | 媒体源选择与延迟测速：`selectedSource` + 自动模式最低延迟节点 → `effectiveSource`；`testLatency()` 多轮 HEAD 测速取均值 |
 | `auth` | better-auth `useSession()` 派生 `user`/`isLoggedIn`；`requireLogin()` 守卫 |
 
+游戏列表统一读取 `main.productList`。它按 `/app-config` 的产品配置汇总全库专辑数和歌曲数，按歌曲数降序排列，同数保留配置顺序。页面只筛选适用的游戏。已有的名称、别名或 ID 子集用 `main.sortProductKeys` 排序，未配置项排在末尾。筛选条件、艺术家个人参与曲数不改变游戏顺序。
+
 约定：持久化用 `persist: { pick: [...] }` 指定字段；`main` 收藏采用**乐观更新**（先改本地、失败回滚并抛错）。`auth`/`media-source` 用 setup 语法，`main`/`player` 用 options 语法。
 
 ---

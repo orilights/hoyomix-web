@@ -14,7 +14,9 @@ import { buildRegionIndex } from '@/utils/regions'
 const route = useRoute()
 const router = useRouter()
 const store = useMainStore()
-const games = [{ value: 'genshin', label: '原神' }]
+const games = computed(() => store.productList
+  .filter(product => product.alias === 'genshin')
+  .map(product => ({ value: product.alias, label: product.name })))
 const game = computed(() => typeof route.query.game === 'string' ? route.query.game : 'genshin')
 const supported = computed(() => game.value === 'genshin')
 const regionId = computed(() => {

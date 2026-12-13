@@ -82,7 +82,7 @@ const chips = computed(() => {
   const f = props.filter
   const fields: Field[] = ['productIds', 'mapIds', 'artistIds', 'tagIds']
   return [
-    ...fields.flatMap(key => f[key].map(id => ({
+    ...fields.flatMap(key => (key === 'productIds' ? store.sortProductKeys(f[key]) : f[key]).map(id => ({
       key: key + id,
       label: [labels.value[key].get(id) ?? String(id), key === 'artistIds' && f.artistRoles[id]].filter(Boolean).join(' · '),
       remove: () => toggle(key, id),

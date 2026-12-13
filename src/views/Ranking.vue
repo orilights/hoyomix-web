@@ -53,18 +53,10 @@ const productId = computed<number | undefined>({
     : undefined,
   set: (val) => { params.productId = val === undefined ? '' : String(val) },
 })
-const productOptions = computed(() => {
-  const songCounts = new Map<string, number>()
-  for (const album of store.albumList) {
-    songCounts.set(album.productName, (songCounts.get(album.productName) ?? 0) + album.songCount)
-  }
-  return [
-    { value: undefined, label: t('search.all') },
-    ...[...store.productList]
-      .sort((a, b) => (songCounts.get(b.name) ?? 0) - (songCounts.get(a.name) ?? 0))
-      .map(product => ({ value: product.productId, label: product.name })),
-  ]
-})
+const productOptions = computed(() => [
+  { value: undefined, label: t('search.all') },
+  ...store.productList.map(product => ({ value: product.productId, label: product.name })),
+])
 const { data, isPending, isFetching, isError, refetch } = useRankingQuery(tab, rankingQueryDate, productId)
 const songs = computed(() => isError.value ? [] : data.value?.songs ?? [])
 const canPlay = computed(() => !isFetching.value && !isPending.value && !isError.value && songs.value.length > 0)
