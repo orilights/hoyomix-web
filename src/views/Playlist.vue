@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { PlaylistSongItem } from '@/types/core'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useMediaQuery } from '@vueuse/core'
 import { toast } from 'vue-sonner'
-import { cancelPlaylistReviewApi, deletePlaylistApi, updatePlaylistSongsApi } from '@/api/music'
-import { useCommentThreadsQuery, usePlaylistDetailQuery, usePlaylistReviewQuery, useSavePlaylistOrderQuery } from '@/composables/queries'
+import { cancelPlaylistReviewApi, deletePlaylistApi } from '@/api/music'
+import { useCommentThreadsQuery, usePlaylistDetailQuery, usePlaylistReviewQuery } from '@/composables/queries'
 import { usePageSeo } from '@/composables/usePageSeo'
+import { usePlaylistSorting } from '@/composables/usePlaylistSorting'
 import { registerSongList } from '@/composables/useSongLocator'
 import { asyncFadeHeightKey } from '@/constants/async-fade'
 import { vPageEnter } from '@/directives/page-enter'
@@ -95,8 +94,6 @@ const coverThumbUrl = computed(() =>
   coverAlbum.value ? getCoverUrl(coverAlbum.value.platforms, '128px', coverAlbum.value.coverUrl) : '',
 )
 
-const savingOrder = ref(false)
-
 const isFavoritesPlaylist = computed(() => playlist.value?.type === 'favorites')
 const canEdit = computed(() => isOwner.value)
 const canManagePlaylist = computed(() => isOwner.value && !isFavoritesPlaylist.value)
@@ -122,145 +119,29 @@ watch(store.favoriteSongIds, () => {
 
 const showMultiSelect = ref(false)
 const selectedIds = ref<Set<number>>(new Set())
-const localSongs = ref<PlaylistSongItem[]>([])
-const totalDuration = computed(() => localSongs.value.reduce((total, song) => total + (Number(song.duration) || 0), 0))
-const isMobile = useMediaQuery('(max-width: 767px)')
-const hasCoarsePointer = useMediaQuery('(any-pointer: coarse)')
-const needsSortingMode = computed(() => isMobile.value || hasCoarsePointer.value)
-const sorting = ref(false)
-const sortDragging = ref(false)
-const draftSongs = ref<PlaylistSongItem[]>([])
-const originalOrder = ref<number[]>([])
-const { mutateAsync: savePlaylistOrder } = useSavePlaylistOrderQuery()
-const orderChanged = computed(() => sorting.value
-  && (draftSongs.value.length !== originalOrder.value.length
-    || draftSongs.value.some((song, index) => song.songId !== originalOrder.value[index])),
-)
-const displayedSongs = computed({
-  get: () => sorting.value ? draftSongs.value : localSongs.value,
-  set: (songs: PlaylistSongItem[]) => {
-    if (sorting.value)
-      draftSongs.value = songs
-    else
-      localSongs.value = songs
-  },
-})
-const showUnsavedOrderDialog = ref(false)
-let resolveNavigation: ((leave: boolean) => void) | null = null
-
-function startSorting() {
-  if (!canEdit.value || savingOrder.value || localSongs.value.length < 2)
-    return
+const {
+  localSongs,
+  displayedSongs,
+  savingOrder,
+  needsSortingMode,
+  sorting,
+  sortDragging,
+  orderChanged,
+  startSorting,
+  cancelSorting,
+  saveSorting,
+  onDragEnd,
+  persistSongs,
+  showUnsavedOrderDialog,
+  finishNavigation,
+  saveAndLeave,
+  discardAndLeave,
+} = usePlaylistSorting(playlist, playlistId, canEdit, commentPostId, () => {
   showMultiSelect.value = false
   selectedIds.value = new Set()
   activeTab.value = 'songs'
-  draftSongs.value = [...localSongs.value]
-  originalOrder.value = localSongs.value.map(song => song.songId)
-  sorting.value = true
-}
-
-function cancelSorting() {
-  if (savingOrder.value)
-    return
-  sorting.value = false
-  draftSongs.value = []
-  originalOrder.value = []
-  sortDragging.value = false
-}
-
-function finishNavigation(leave: boolean) {
-  const resolve = resolveNavigation
-  resolveNavigation = null
-  showUnsavedOrderDialog.value = false
-  resolve?.(leave)
-}
-
-async function saveSorting() {
-  if (!canEdit.value || !playlist.value || savingOrder.value || sortDragging.value || !orderChanged.value)
-    return false
-  const id = playlist.value.id
-  const revision = store.favoritesRevision
-  const queryKey = ['playlistDetail', id, user.value?.id ?? null]
-  const songs = [...draftSongs.value]
-  savingOrder.value = true
-  try {
-    await savePlaylistOrder({ id, songIds: songs.map(song => song.songId) })
-    if (revision !== store.favoritesRevision || id !== playlistId.value)
-      return false
-    // 同步详情缓存，避免退出排序模式时被旧顺序覆盖。
-    queryClient.setQueryData<typeof playlist.value>(queryKey, current => current && { ...current, songs })
-    localSongs.value = songs
-    sorting.value = false
-    draftSongs.value = []
-    originalOrder.value = []
-    void queryClient.invalidateQueries({ queryKey: ['playlistDetail', id] })
-    toast.success(t('Playlist.song_order_saved'))
-    return true
-  }
-  catch (error) {
-    toast.error(t('Playlist.failed_to_save_order', { p0: error instanceof Error ? error.message : t('App.unknown_error') }))
-    return false
-  }
-  finally {
-    savingOrder.value = false
-  }
-}
-
-function confirmNavigation() {
-  if (savingOrder.value || sortDragging.value)
-    return false
-  if (!orderChanged.value) {
-    cancelSorting()
-    return true
-  }
-  resolveNavigation?.(false)
-  showUnsavedOrderDialog.value = true
-  return new Promise<boolean>((resolve) => {
-    resolveNavigation = resolve
-  })
-}
-
-async function saveAndLeave() {
-  if (await saveSorting())
-    finishNavigation(true)
-}
-
-function discardAndLeave() {
-  cancelSorting()
-  finishNavigation(true)
-}
-
-onBeforeRouteLeave(confirmNavigation)
-onBeforeRouteUpdate((to, from) => {
-  if (to.params.id !== from.params.id || (sorting.value && to.query.commentPostId === commentPostId.value))
-    return confirmNavigation()
 })
-watch(showUnsavedOrderDialog, (visible) => {
-  if (!visible)
-    finishNavigation(false)
-})
-watch(canEdit, (editable) => {
-  if (!editable) {
-    cancelSorting()
-    finishNavigation(false)
-  }
-})
-function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (orderChanged.value || savingOrder.value) {
-    event.preventDefault()
-    event.returnValue = ''
-  }
-}
-onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
-onUnmounted(() => {
-  window.removeEventListener('beforeunload', onBeforeUnload)
-  finishNavigation(false)
-})
-
-watch(playlist, (val) => {
-  if (val)
-    localSongs.value = [...val.songs]
-}, { immediate: true })
+const totalDuration = computed(() => localSongs.value.reduce((total, song) => total + (Number(song.duration) || 0), 0))
 
 registerSongList({
   songIds: () => localSongs.value.map(s => s.songId),
@@ -316,68 +197,22 @@ function addSelectedToPlaylist() {
   selectedIds.value = new Set()
 }
 
-async function removeSong(song: PlaylistSongItem) {
-  if (!isOwner.value || !playlist.value)
+async function removeSongs(ids: Set<number>, batch = false) {
+  if (!ids.size)
     return
-  const newIds = localSongs.value.filter(s => s.songId !== song.songId).map(s => s.songId)
-  savingOrder.value = true
   try {
-    await updatePlaylistSongsApi(playlist.value.id, newIds)
-    localSongs.value = localSongs.value.filter(s => s.songId !== song.songId)
-    queryClient.invalidateQueries({ queryKey: ['playlistDetail', playlist.value.id] })
-    toast.success(t('Playlist.removed_from_playlist'))
+    if (!await persistSongs(localSongs.value.filter(song => !ids.has(song.songId))))
+      return
+    if (batch)
+      selectedIds.value = new Set()
+    toast.success(batch ? t('Playlist.selected_songs_deleted') : t('Playlist.removed_from_playlist'))
   }
   catch (error) {
     toast.error(t('Playlist.failed_to_delete', { p0: error instanceof Error ? error.message : t('App.unknown_error') }))
-  }
-  finally {
-    savingOrder.value = false
-  }
-}
-
-async function removeSelected() {
-  if (!isOwner.value || !playlist.value || !selectedIds.value.size)
-    return
-  const newIds = localSongs.value
-    .filter(s => !selectedIds.value.has(s.songId))
-    .map(s => s.songId)
-  savingOrder.value = true
-  try {
-    await updatePlaylistSongsApi(playlist.value.id, newIds)
-    localSongs.value = localSongs.value.filter(s => !selectedIds.value.has(s.songId))
-    queryClient.invalidateQueries({ queryKey: ['playlistDetail', playlist.value.id] })
-    selectedIds.value = new Set()
-    toast.success(t('Playlist.selected_songs_deleted'))
-  }
-  catch (error) {
-    toast.error(t('Playlist.failed_to_delete', { p0: error instanceof Error ? error.message : t('App.unknown_error') }))
-  }
-  finally {
-    savingOrder.value = false
   }
 }
 
 const showEditDialog = ref(false)
-
-async function onDragEnd() {
-  sortDragging.value = false
-  if (sorting.value)
-    return
-  if (!playlist.value)
-    return
-  savingOrder.value = true
-  try {
-    await updatePlaylistSongsApi(playlist.value.id, localSongs.value.map(s => s.songId))
-    queryClient.invalidateQueries({ queryKey: ['playlistDetail', playlist.value.id] })
-  }
-  catch (error) {
-    toast.error(t('Playlist.failed_to_save_order', { p0: error instanceof Error ? error.message : t('App.unknown_error') }))
-    refetch()
-  }
-  finally {
-    savingOrder.value = false
-  }
-}
 
 function openEdit() {
   if (!auth.requireLogin())
@@ -573,7 +408,7 @@ async function deletePlaylist() {
                   variant="ghost"
                   :title="t('Playlist.remove_from_playlist')"
                   :disabled="savingOrder"
-                  @click="removeSong(song)"
+                  @click="removeSongs(new Set([song.songId]))"
                 >
                   <LucideTrash2 class="size-4" />
                 </AppButton>
@@ -669,7 +504,7 @@ async function deletePlaylist() {
               <button
                 class="flex items-center gap-1.5 text-sm hover:text-red-400 transition-colors cursor-pointer"
                 :disabled="savingOrder"
-                @click="removeSelected"
+                @click="removeSongs(selectedIds, true)"
               >
                 <LucideTrash2 class="size-4" />{{ t('SongVideoEditDialog.delete') }}
               </button>

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { LyricLine } from '@/utils/lyric'
 import { useResizeObserver } from '@vueuse/core'
+import { useLyricScroll } from '@/composables/useLyricScroll'
 import { useWordLyricAnimation } from '@/composables/useWordLyricAnimation'
 import { lyricsFontSizeRange } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { animateWordLyricScroll } from '@/utils/lyric-scroll'
 import { wordLyricActiveRange, wordLyricScrollIndex, wordLyricSides } from '@/utils/word-lyrics'
 import PlayerWordLyricLine from './PlayerWordLyricLine.vue'
 
@@ -137,14 +137,21 @@ function schedulePerspective() {
 
 const isHovering = ref(false)
 
-// 用户手动滚动检测
-const userScrolling = ref(false)
-let userScrollTimer: ReturnType<typeof setTimeout> | null = null
-let scrollFallbackTimer: ReturnType<typeof setTimeout> | undefined
-const SCROLL_PAUSE_DURATION = 3000
-const SCROLL_FALLBACK_DURATION = 5000
-const SCROLL_DURATION = 600
-let cancelScrollAnimation: (() => void) | undefined
+const {
+  userScrolling,
+  scrollToCurrentLine,
+  resetUserScroll,
+  onUserScroll,
+  onTouchStart,
+  onTouchMove,
+  onTouchEnd,
+  skipNextClick,
+} = useLyricScroll(lyricContainer, reducedMotion, () => {
+  const index = scrollLineIndex.value
+  const row = lyricLines.value?.children[index] as HTMLElement | undefined
+  if (row && parsedLyrics.value[index]?.text)
+    return row.offsetTop - alignmentCenter + row.clientHeight / 2
+}, () => emit('userScroll'))
 
 useResizeObserver(() => [lyricContainer.value, props.alignmentViewport], () => {
   measureViewport()
@@ -157,47 +164,6 @@ useResizeObserver(() => [lyricContainer.value, props.alignmentViewport], () => {
     applyPerspective()
   })
 })
-
-function onUserScroll() {
-  cancelScrollAnimation?.()
-  userScrolling.value = true
-  if (userScrollTimer)
-    clearTimeout(userScrollTimer)
-  userScrollTimer = setTimeout(() => {
-    userScrolling.value = false
-  }, SCROLL_PAUSE_DURATION)
-  clearTimeout(scrollFallbackTimer)
-  scrollFallbackTimer = setTimeout(scrollToCurrentLine, SCROLL_FALLBACK_DURATION)
-  emit('userScroll')
-}
-
-function onWheel() {
-  onUserScroll()
-}
-
-let touchStartX = 0
-let touchStartY = 0
-let touchMoved = false
-const skipNextClick = ref(false)
-function onTouchStart(e: TouchEvent) {
-  skipNextClick.value = false
-  touchStartX = e.touches[0].clientX
-  touchStartY = e.touches[0].clientY
-  touchMoved = false
-}
-function onTouchMove(e: TouchEvent) {
-  const deltaX = Math.abs(e.touches[0].clientX - touchStartX)
-  const deltaY = Math.abs(e.touches[0].clientY - touchStartY)
-  if (Math.max(deltaX, deltaY) > 5) {
-    touchMoved = true
-    onUserScroll()
-  }
-}
-
-function onTouchEnd() {
-  if (touchMoved)
-    skipNextClick.value = true
-}
 
 // 合并同一轮更新的定位请求，在 DOM 更新后读取布局。
 watch(
@@ -214,34 +180,9 @@ watch(
   { flush: 'post' },
 )
 
-function scrollToCurrentLine(smooth = true) {
-  cancelScrollAnimation?.()
-  cancelScrollAnimation = undefined
-  if (scrollLineIndex.value >= 0 && lyricContainer.value) {
-    const currentEl = lyricLines.value?.children[scrollLineIndex.value] as HTMLElement | undefined
-    if (currentEl && parsedLyrics.value[scrollLineIndex.value]?.text) {
-      clearTimeout(scrollFallbackTimer)
-      const targetTop = currentEl.offsetTop - alignmentCenter + currentEl.clientHeight / 2
-      if (smooth && reducedMotion.value !== 'reduce') {
-        cancelScrollAnimation = animateWordLyricScroll(lyricContainer.value, targetTop, SCROLL_DURATION)
-        return
-      }
-      lyricContainer.value.scrollTop = targetTop
-    }
-  }
-}
-
 function handleChangeFontSize(delta: number) {
   lyricsFontSize.value = Math.min(lyricsFontSizeRange.max, Math.max(lyricsFontSizeRange.min, lyricsFontSize.value + delta))
 }
-
-watch(reducedMotion, (value) => {
-  if (value === 'reduce') {
-    cancelScrollAnimation?.()
-    if (!userScrolling.value)
-      scrollToCurrentLine(false)
-  }
-})
 
 function onClickLine(line: LyricLine) {
   if (skipNextClick.value) {
@@ -251,9 +192,7 @@ function onClickLine(line: LyricLine) {
   if (props.preview || line.time === null)
     return
   // 点击歌词跳转时重置手动滚动状态
-  userScrolling.value = false
-  if (userScrollTimer)
-    clearTimeout(userScrollTimer)
+  resetUserScroll()
   const time = line.wordLine ? wordLyricActiveRange(line.wordLine).start / 1000 - lyricsOffset.value : line.time
   emit('seek', Math.max(0, Math.min(time, player.duration || Number.POSITIVE_INFINITY)))
 }
@@ -267,13 +206,7 @@ onMounted(() => {
   scrollToCurrentLine(false)
 })
 
-onUnmounted(() => {
-  cancelScrollAnimation?.()
-  cancelAnimationFrame(perspectiveFrame)
-  if (userScrollTimer)
-    clearTimeout(userScrollTimer)
-  clearTimeout(scrollFallbackTimer)
-})
+onUnmounted(() => cancelAnimationFrame(perspectiveFrame))
 </script>
 
 <template>
@@ -293,7 +226,7 @@ onUnmounted(() => {
         'lyrics-perspective': perspectiveEnabled,
       }"
       :style="{ 'fontSize': `${autoFontSize}px`, '--lyric-font-weight': lyricsFontWeight, '--lyric-focus': String(FOCUS_SCALE) }"
-      @wheel.passive="onWheel"
+      @wheel.passive="onUserScroll"
       @scroll.passive="schedulePerspective"
       @touchstart.passive="onTouchStart"
       @touchmove.passive="onTouchMove"

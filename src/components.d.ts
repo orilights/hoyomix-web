@@ -213,6 +213,7 @@ declare module 'vue' {
     SongAnalysisKeywords: typeof import('./components/SongAnalysisKeywords.vue')['default']
     SongAnalysisTimeline: typeof import('./components/SongAnalysisTimeline.vue')['default']
     SongCreditsEditDialog: typeof import('./components/SongCreditsEditDialog.vue')['default']
+    SongEditDialogs: typeof import('./components/SongEditDialogs.vue')['default']
     SongFilterControls: typeof import('./components/SongFilterControls.vue')['default']
     SongInfoEditDialog: typeof import('./components/SongInfoEditDialog.vue')['default']
     SongList: typeof import('./components/SongList.vue')['default']
