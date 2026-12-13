@@ -12,7 +12,17 @@ const emit = defineEmits<{ select: [videos: LibraryVideo[]], close: [] }>()
 const main = useMainStore()
 const sources = useVideoSourcesQuery()
 const games = computed(() => [...new Set(sources.data.value?.items.map(s => s.sourceName))])
-const platforms = computed(() => new Map(sources.data.value?.items.map(s => [s.sourceType, s.source])))
+const gameOptions = computed(() => [
+  { value: '', label: t('SongVideoEditDialog.games') },
+  ...games.value.map(code => ({ value: code, label: main.productNameMap[code] || code })),
+])
+const platformOptions = computed(() => {
+  const platforms = new Map(sources.data.value?.items.map(s => [s.sourceType, s.source]))
+  return [
+    { value: '', label: t('SongVideoEditDialog.platforms') },
+    ...Array.from(platforms, ([value, source]) => ({ value, label: videoSourceName(source) })),
+  ]
+})
 const game = ref<string>()
 const platform = ref('')
 const keyword = ref('')
@@ -59,22 +69,18 @@ watch([keyword, filter, reviewing], () => {
   <AppDialog :model-value="true" size="lg" :title="t('SongVideoEditDialog.choose')" @update:model-value="emit('close')">
     <div class="flex flex-col gap-3 p-4 max-h-[calc(100dvh-11rem)] overflow-y-auto text-sm">
       <div class="grid grid-cols-2 gap-2">
-        <select :value="filter.sourceName" class="field" :aria-label="t('SongVideoEditDialog.games')" @change="game = ($event.target as HTMLSelectElement).value">
-          <option value="">
-            {{ t('SongVideoEditDialog.games') }}
-          </option>
-          <option v-for="code in games" :key="code" :value="code">
-            {{ main.productNameMap[code] || code }}
-          </option>
-        </select>
-        <select v-model="platform" class="field" :aria-label="t('SongVideoEditDialog.platforms')">
-          <option value="">
-            {{ t('SongVideoEditDialog.platforms') }}
-          </option>
-          <option v-for="[type, source] in platforms" :key="type" :value="type">
-            {{ videoSourceName(source) }}
-          </option>
-        </select>
+        <AppSelect
+          :model-value="filter.sourceName"
+          :options="gameOptions"
+          :aria-label="t('SongVideoEditDialog.games')"
+          @update:model-value="game = String($event)"
+        />
+        <AppSelect
+          :model-value="platform"
+          :options="platformOptions"
+          :aria-label="t('SongVideoEditDialog.platforms')"
+          @update:model-value="platform = String($event)"
+        />
         <div class="col-span-2 flex gap-2">
           <input v-model="keyword" class="field flex-1" type="search" :placeholder="t('SongVideoEditDialog.search')" :aria-label="t('SongVideoEditDialog.search')">
           <AppButton v-if="multiple" :disabled="!selected.size" @click="reviewing = !reviewing">
@@ -145,9 +151,5 @@ watch([keyword, filter, reviewing], () => {
   padding: 0.5rem;
   border-radius: 0.6rem;
   background: rgb(128 128 128 / 10%);
-}
-option {
-  color: CanvasText;
-  background: Canvas;
 }
 </style>

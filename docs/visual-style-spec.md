@@ -235,8 +235,9 @@
 | `z-50` | 全屏播放器、用户下拉 |
 | `z-60` | 播放条（固定底部） |
 | `z-100` | Tooltip |
-| `z-999` | 搜索弹窗、Dropdown 菜单 |
+| `z-999` | 搜索弹窗 |
 | `z-[1000]` | AppDialog 模态 |
+| `z-[1001]` | Dropdown / AppSelect 菜单 |
 
 > 遵循**后层覆盖前层**原则：Tooltip < 弹层 < 弹窗。播放条 120（`z-60`）固定于底部。
 
@@ -415,7 +416,7 @@ textarea 加 resize-y；调试 Body 用 font-mono
 ### 10.6 Tooltip / Dropdown 视觉
 
 - **Tooltip**：默认深色 `bg-gray-800 text-white text-xs px-2 py-1 rounded-md shadow`，`whitespace-nowrap`；另有浅色 `bg-white text-gray-800`。
-- **Dropdown 菜单**：`absolute rounded-lg shadow text-sm`；浅色 `bg-white` + `hover:bg-gray-500/10`，深色 `bg-gray-800 text-white` + `hover:bg-white/10`；`disabled` 项灰化 `text-gray-400/30`。支持 `up/down/auto` 翻转与 `left/center/right` 对齐。
+- **Dropdown / AppSelect 菜单**共用圆角、边框、阴影、内边距和悬停样式，禁用项降低透明度。Dropdown 用于操作，AppSelect 用于单选并标记当前值。桌面播放器音质使用深色菜单，优先向上展开。
 
 ### 10.7 头像
 

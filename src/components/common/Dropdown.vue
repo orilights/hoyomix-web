@@ -2,6 +2,7 @@
 import type { Placement } from '@floating-ui/vue'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { menuItemClass, menuPanelClass } from './menu-styles'
 
 interface DropdownOption {
   label: string
@@ -43,16 +44,17 @@ const middleware = computed(() => [
   shift({ padding: 8 }),
   size({
     padding: 8,
-    apply({ availableWidth, availableHeight, elements }) {
+    apply({ rects, availableWidth, availableHeight, elements }) {
       Object.assign(elements.floating.style, {
+        minWidth: `${Math.min(rects.reference.width, Math.max(0, availableWidth))}px`,
         maxWidth: `${Math.max(0, availableWidth)}px`,
-        maxHeight: `${Math.max(0, availableHeight)}px`,
+        maxHeight: `${Math.min(288, Math.max(0, availableHeight))}px`,
       })
     },
   }),
 ])
 
-const { floatingStyles } = useFloating(container, menu, {
+const { floatingStyles, isPositioned } = useFloating(container, menu, {
   placement: floatingPlacement,
   middleware,
   strategy: 'fixed',
@@ -106,22 +108,21 @@ onBeforeUnmount(() => {
       <div
         v-if="isOpen"
         ref="menu"
-        class="dropdown-menu rounded-lg w-fit text-sm shadow overflow-auto overscroll-contain z-[1001]"
-        :class="dark ? 'bg-gray-800 text-white' : 'bg-white dark:bg-[var(--theme-surface)] dark:text-gray-100'"
-        :style="floatingStyles"
+        class="dropdown-menu"
+        :class="menuPanelClass(dark)"
+        :style="[floatingStyles, { visibility: isPositioned ? 'visible' : 'hidden' }]"
         @click.stop
       >
         <div
           v-for="(option, index) in options"
           :key="index"
-          class="p-2 transition-colors break-words"
-          :class="option.disabled
-            ? dark ? 'text-white/30 cursor-not-allowed' : 'text-gray-400 cursor-not-allowed'
-            : dark ? 'cursor-pointer hover:bg-white/10' : 'cursor-pointer hover:bg-gray-500/10'"
+          :class="menuItemClass(dark, option.disabled)"
           @click="selectOption(option)"
         >
-          {{ option.label }}
-          <span v-if="option.desc" class="text-xs" :class="dark ? 'opacity-75' : 'text-gray-500 dark:text-gray-400'">{{ option.desc }}</span>
+          <span class="min-w-0">
+            {{ option.label }}
+            <span v-if="option.desc" class="ml-1 text-xs opacity-75">{{ option.desc }}</span>
+          </span>
         </div>
       </div>
     </Transition>

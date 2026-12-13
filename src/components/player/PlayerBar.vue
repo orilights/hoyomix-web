@@ -2,7 +2,7 @@
 import type { PlayMode } from '@/types/player'
 import { useMediaQuery } from '@vueuse/core'
 import { usePlayerLyrics } from '@/composables/usePlayerLyrics'
-import { audioQualityOptions, getQualityLabel } from '@/constants'
+import { audioQualityOptions } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
 import { useThemeStore } from '@/store/theme'
@@ -74,16 +74,20 @@ const playModeTip = computed(() => {
   return map[playMode.value]
 })
 
-const qualityLabel = computed(() => getQualityLabel(quality.value))
-
 const qualityOptions = computed(() =>
   audioQualityOptions.map(opt => ({
     label: opt.label,
     desc: opt.desc,
     disabled: !availableQualities.value.has(opt.value),
-    onClick: () => player.switchQuality(opt.value),
+    value: opt.value,
   })),
 )
+
+function selectQuality(value: string | number) {
+  const option = qualityOptions.value.find(item => item.value === value)
+  if (option && !option.disabled)
+    void player.switchQuality(option.value)
+}
 
 let swipeStart: Touch | undefined
 let swipeAxis: 'x' | 'y' | undefined
@@ -266,18 +270,24 @@ onMounted(() => {
                 v-show="!swipeActive"
                 class="flex items-center gap-1 md:gap-2 shrink-0 md:shrink md:w-[240px] ml-auto justify-end xl:flex-1 xl:min-w-0 xl:w-auto"
               >
-                <Dropdown v-if="!isMobileViewport" :options="qualityOptions" alignment="center" position="up" dark>
-                  <Tooltip :content="t('Settings.audio_quality')" placement="top" align="center">
-                    <button
-                      class="text-xs font-bold px-2 py-1 rounded border cursor-pointer transition-colors"
-                      :class="light
-                        ? (quality === 9 ? 'text-amber-800 border-amber-600/50 hover:bg-amber-100' : 'text-gray-700 border-gray-400/60 hover:bg-gray-500/10')
-                        : (quality === 9 ? 'text-amber-400 border-amber-400/50 hover:bg-amber-400/10' : 'text-white/60 border-white/30 hover:bg-white/10')"
-                    >
-                      {{ qualityLabel }}
-                    </button>
-                  </Tooltip>
-                </Dropdown>
+                <AppSelect
+                  v-if="!isMobileViewport"
+                  :model-value="quality"
+                  :options="qualityOptions"
+                  :aria-label="t('Settings.audio_quality')"
+                  :title="t('Settings.audio_quality')"
+                  placement="top"
+                  dark
+                  class="text-xs font-bold px-2 py-1 rounded border shrink-0"
+                  :class="light
+                    ? (quality === 9 ? 'text-amber-800 border-amber-600/50 hover:bg-amber-100' : 'text-gray-700 border-gray-400/60 hover:bg-gray-500/10')
+                    : (quality === 9 ? 'text-amber-400 border-amber-400/50 hover:bg-amber-400/10' : 'text-white/60 border-white/30 hover:bg-white/10')"
+                  @update:model-value="selectQuality"
+                >
+                  <template #trigger="{ label }">
+                    {{ label }}
+                  </template>
+                </AppSelect>
 
                 <FavoriteButton
                   v-if="currentSong"
