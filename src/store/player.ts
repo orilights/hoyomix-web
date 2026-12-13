@@ -1,18 +1,20 @@
-import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlayerBarTheme, PlaylistItem, PlayMode, SongListPlayBehavior, SongMediaItem, SongQueueAddBehavior } from '@/types/player'
+import type { AudioQuality, FullscreenCoverShape, LyricsSource, MobileFullscreenLayout, PlaylistItem, PlayMode, SongListPlayBehavior, SongMediaItem } from '@/types/player'
 import type { SleepTimerPreferences } from '@/utils/sleep-timer'
 import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
 import { getLyricsApi, getSongMediaApi } from '@/api/music'
-import { audioQualityOptions, defaultLyricsDisplay, fullscreenBackgroundOptions, fullscreenCoverOptions, lyricsFontWeightRange } from '@/constants'
+import { audioQualityOptions, defaultLyricsDisplay } from '@/constants'
 import { t } from '@/i18n'
 import { selectLyricProvider } from '@/utils/lyric'
+import { clearMediaSession, configureMediaSession, setMediaPlaybackState, setMediaPosition, updateMediaSession } from '@/utils/media-session'
 import { getAudioPlayer } from '@/utils/player'
-import { clearMediaSession, getAvailableQualities, parseSongMediaResponse, selectMediaUrlsWithSource, setupMediaSessionHandlers, updateMediaSession } from '@/utils/player-utils'
+import { adjacentSong, indexAfterMove, nextInsertion } from '@/utils/player-queue'
+import { getAvailableQualities, parseSongMediaResponse, selectMediaUrlsWithSource } from '@/utils/player-utils'
 import { queryClient } from '@/utils/query-client'
-import { createShuffleState, getShuffleNextId, getShufflePrevId, normalizeShuffleState, recordShuffleSong } from '@/utils/shuffle'
+import { createShuffleState, getShuffleNextId, getShufflePrevId, normalizeShuffleState, queueShuffleNext, recordShuffleSong } from '@/utils/shuffle'
 import { checkSleepTimer, consumeSleepTimerSong, startSleepTimer as createRunningSleepTimer, createSleepTimerState, normalizeSleepTimerPreferences } from '@/utils/sleep-timer'
-import { createSpectrumSettings, normalizeSpectrumSettings } from '@/utils/spectrum'
 import { useMediaSourceStore } from './media-source'
+import { createPlayerPreferences, normalizePlayerPreferences, playerPreferenceKeys } from './player-preferences'
 
 export const usePlayerStore = defineStore('player', {
   state: () => ({
@@ -21,28 +23,7 @@ export const usePlayerStore = defineStore('player', {
     currentIndex: -1,
     playMode: 'sequential' as PlayMode,
     shuffleState: createShuffleState(),
-    songListPlayBehavior: 'ask' as SongListPlayBehavior,
-    songQueueAddBehavior: 'ask' as SongQueueAddBehavior,
-    volume: 0.8,
-    quality: 5 as AudioQuality,
-    showSpectrum: false,
-    spectrumSettings: createSpectrumSettings(),
-    enableAudioContext: true,
-    normalizeVolume: true,
-    enableMediaSession: true,
-    showTranslation: true,
-    showFullscreenLyrics: true,
-    ...defaultLyricsDisplay,
-    lyricsSource: 'ncm' as LyricsSource,
-    useWordLyrics: true,
-    playerBarTheme: 'follow' as PlayerBarTheme,
-    mobileFullscreenLayout: 'cover' as MobileFullscreenLayout,
-    fullscreenBackgroundStyle: 'default' as FullscreenBackgroundStyle,
-    fullscreenCoverShape: 'square' as FullscreenCoverShape,
-    fullscreenCoverRotation: true,
-    fullscreenCoverBorder: true,
-    immersiveModeEnabled: true,
-    sleepTimerPreferences: normalizeSleepTimerPreferences(),
+    ...createPlayerPreferences(),
 
     // 运行时状态
     isPlaying: false,
@@ -97,6 +78,11 @@ export const usePlayerStore = defineStore('player', {
   },
 
   actions: {
+    restorePlayerState() {
+      this.syncShuffleState()
+      normalizePlayerPreferences(this)
+    },
+
     syncShuffleState() {
       this.shuffleState = normalizeShuffleState(this.shuffleState, this.playlist.map(song => song.songId), this.currentSong?.songId)
     },
@@ -159,22 +145,18 @@ export const usePlayerStore = defineStore('player', {
         this.isPlaying = true
         if (this.checkSleepTimer())
           return
-        if (this.enableMediaSession && 'mediaSession' in navigator)
-          navigator.mediaSession.playbackState = 'playing'
+        if (this.enableMediaSession)
+          setMediaPlaybackState('playing')
       })
       player.on('pause', () => {
         this.isPlaying = false
-        if (this.enableMediaSession && 'mediaSession' in navigator)
-          navigator.mediaSession.playbackState = 'paused'
+        if (this.enableMediaSession)
+          setMediaPlaybackState('paused')
       })
       player.on('timeupdate', (time: number) => {
         this.currentTime = time
-        if (this.enableMediaSession && 'mediaSession' in navigator && this.duration > 0) {
-          try {
-            navigator.mediaSession.setPositionState({ duration: this.duration, playbackRate: 1, position: time })
-          }
-          catch {}
-        }
+        if (this.enableMediaSession)
+          setMediaPosition(this.duration, time)
       })
       player.on('durationchange', (dur: number) => {
         this.duration = dur
@@ -191,44 +173,47 @@ export const usePlayerStore = defineStore('player', {
       player.on('ended', () => {
         this.onSongEnded()
       })
-      player.on('error', () => {
-        if (this.checkSleepTimer())
-          return
-        if (this.sleepTimer.status === 'waiting') {
-          this.completeSleepTimer()
-          return
-        }
-        if (this.isRecoveringFromError) {
-          this.consecutiveErrorCount++
-          return
-        }
-        this.isRecoveringFromError = true
+      player.on('error', () => this.handlePlaybackError())
+    },
+
+    handlePlaybackError() {
+      const player = getAudioPlayer()
+      if (this.checkSleepTimer())
+        return
+      if (this.sleepTimer.status === 'waiting') {
+        this.completeSleepTimer()
+        return
+      }
+      if (this.isRecoveringFromError) {
         this.consecutiveErrorCount++
+        return
+      }
+      this.isRecoveringFromError = true
+      this.consecutiveErrorCount++
 
-        if (this.consecutiveErrorCount >= 2) {
-          toast.error(t('player.audio_service_is_temporarily_unavailable_please_try_again_later'))
-          this.isPlaying = false
-          this.isLoading = false
-          player.pause()
-          player.urls = []
-          this.isRecoveringFromError = false
-          return
-        }
+      if (this.consecutiveErrorCount >= 2) {
+        toast.error(t('player.audio_service_is_temporarily_unavailable_please_try_again_later'))
+        this.isPlaying = false
+        this.isLoading = false
+        player.pause()
+        player.urls = []
+        this.isRecoveringFromError = false
+        return
+      }
 
-        // 播放出错时尝试下一首
-        if (this.playlist.length > 1) {
-          toast.error(t('player.playback_failed_skipped_to_the_next_song'), { duration: 2000 })
-          this.playNext(false).finally(() => {
-            this.isRecoveringFromError = false
-          })
-        }
-        else {
-          toast.error(t('player.playback_failed'))
-          this.isPlaying = false
-          this.isLoading = false
+      // 播放出错时尝试下一首
+      if (this.playlist.length > 1) {
+        toast.error(t('player.playback_failed_skipped_to_the_next_song'), { duration: 2000 })
+        this.playNext(false).finally(() => {
           this.isRecoveringFromError = false
-        }
-      })
+        })
+      }
+      else {
+        toast.error(t('player.playback_failed'))
+        this.isPlaying = false
+        this.isLoading = false
+        this.isRecoveringFromError = false
+      }
     },
 
     async playSong(index: number, countTransition = true, historyIndex?: number) {
@@ -302,7 +287,7 @@ export const usePlayerStore = defineStore('player', {
       if (requestId !== this.playbackRequestId || this.checkSleepTimer())
         return
       await player.play()
-      if (this.enableMediaSession)
+      if (requestId === this.playbackRequestId && this.enableMediaSession)
         updateMediaSession(song)
     },
 
@@ -332,89 +317,40 @@ export const usePlayerStore = defineStore('player', {
     },
 
     async playNext(countTransition = true) {
-      if (this.playlist.length === 0)
-        return
-
-      let nextIndex: number
-
-      switch (this.playMode) {
-        case 'single':
-          nextIndex = this.currentIndex
-          break
-        case 'shuffle': {
-          this.syncShuffleState()
-          const songId = getShuffleNextId(this.shuffleState)
-          nextIndex = this.playlist.findIndex(song => song.songId === songId)
-          break
-        }
-        case 'loop':
-          nextIndex = (this.currentIndex + 1) % this.playlist.length
-          break
-        default: // sequential
-          if (this.currentIndex < this.playlist.length - 1) {
-            nextIndex = this.currentIndex + 1
-          }
-          else {
-            toast.info(t('player.this_is_the_last_song'))
-            return
-          }
-      }
-
-      if (countTransition && this.beforeSongTransition())
-        return
-      const historyIndex = this.playMode === 'shuffle' && this.shuffleState.cursor + 1 < this.shuffleState.history.length
-        ? this.shuffleState.cursor + 1
-        : undefined
-      // 单曲队列也会开启新一轮，但重新加载当前歌曲不会新增历史。
-      if (this.playMode === 'shuffle' && historyIndex === undefined && nextIndex === this.currentIndex) {
-        recordShuffleSong(this.shuffleState, this.playlist[nextIndex].songId)
-      }
-      await this.playSong(nextIndex, false, historyIndex)
+      await this.playAdjacent(1, countTransition)
     },
 
     async playPrev() {
-      if (this.playlist.length === 0)
+      await this.playAdjacent(-1, true)
+    },
+
+    async playAdjacent(direction: -1 | 1, countTransition: boolean) {
+      if (!this.playlist.length)
         return
-
-      let prevIndex: number
-
-      switch (this.playMode) {
-        case 'single':
-          prevIndex = this.currentIndex
-          break
-        case 'shuffle': {
-          this.syncShuffleState()
-          const songId = getShufflePrevId(this.shuffleState)
-          if (songId === undefined)
-            return
-          prevIndex = this.playlist.findIndex(song => song.songId === songId)
-          break
-        }
-        case 'loop':
-          prevIndex = (this.currentIndex - 1 + this.playlist.length) % this.playlist.length
-          break
-        default: // sequential
-          if (this.currentIndex > 0) {
-            prevIndex = this.currentIndex - 1
-          }
-          else {
-            toast.info(t('player.this_is_the_first_song'))
-            return
-          }
+      if (this.playMode === 'shuffle')
+        this.syncShuffleState()
+      const target = adjacentSong(this, direction)
+      if (!target) {
+        if (this.playMode === 'sequential')
+          toast.info(direction === 1 ? t('player.this_is_the_last_song') : t('player.this_is_the_first_song'))
+        return
       }
-
-      if (this.beforeSongTransition())
+      if (countTransition && this.beforeSongTransition())
         return
-      await this.playSong(prevIndex, false, this.playMode === 'shuffle' ? this.shuffleState.cursor - 1 : undefined)
+      const { index, historyIndex } = target
+      // 单曲随机队列进入新一轮，重载同曲则不推进历史。
+      if (this.playMode === 'shuffle' && historyIndex === undefined && index === this.currentIndex)
+        recordShuffleSong(this.shuffleState, this.playlist[index].songId)
+      await this.playSong(index, false, historyIndex)
     },
 
     async replacePlaylist(items: PlaylistItem[], startIndex?: number) {
-      if (items.length > 0 && this.beforeSongTransition())
-        return
       if (!items.length) {
         this.clearPlaylist()
         return
       }
+      if (this.beforeSongTransition())
+        return
       this.playbackRequestId++
       const avoidFirst = this.playMode === 'shuffle' && startIndex === undefined ? this.currentSong?.songId : undefined
       this.shuffleState = createShuffleState(items.map(song => song.songId), undefined, avoidFirst)
@@ -422,12 +358,10 @@ export const usePlayerStore = defineStore('player', {
       this.currentIndex = -1
       // 用户手动操作，重置连续错误计数
       this.consecutiveErrorCount = 0
-      if (items.length > 0) {
-        const index = startIndex ?? (this.playMode === 'shuffle'
-          ? items.findIndex(song => song.songId === getShuffleNextId(this.shuffleState))
-          : 0)
-        await this.playSong(index, false)
-      }
+      const index = startIndex ?? (this.playMode === 'shuffle'
+        ? items.findIndex(song => song.songId === getShuffleNextId(this.shuffleState))
+        : 0)
+      await this.playSong(index, false)
     },
 
     addToPlaylist(item: PlaylistItem): { index: number, isNew: boolean } {
@@ -443,30 +377,23 @@ export const usePlayerStore = defineStore('player', {
     },
 
     insertNext(item: PlaylistItem) {
-      const existingIndex = this.playlist.findIndex(song => song.songId === item.songId)
-      if (existingIndex !== -1 && existingIndex === this.currentIndex)
+      const target = nextInsertion(this, item.songId)
+      if (!target)
         return null
       this.syncShuffleState()
-      if (existingIndex !== -1) {
-        this.playlist.splice(existingIndex, 1)
-        if (existingIndex < this.currentIndex)
-          this.currentIndex--
-      }
-
-      const nextIndex = this.currentIndex >= 0 ? this.currentIndex + 1 : 0
-      this.playlist.splice(nextIndex, 0, item)
-      return nextIndex
+      if (target.existing !== -1)
+        this.playlist.splice(target.existing, 1)
+      this.currentIndex = target.current
+      this.playlist.splice(target.index, 0, item)
+      return target.index
     },
 
     queueNext(item: PlaylistItem) {
       if (this.insertNext(item) === null)
         return false
       this.syncShuffleState()
-      if (this.playMode === 'shuffle') {
-        const { history, cursor, remaining } = this.shuffleState
-        const upcoming = history.splice(cursor + 1)
-        this.shuffleState.remaining = [...new Set([item.songId, ...upcoming, ...remaining])]
-      }
+      if (this.playMode === 'shuffle')
+        queueShuffleNext(this.shuffleState, item.songId)
       return true
     },
 
@@ -547,21 +474,11 @@ export const usePlayerStore = defineStore('player', {
     },
 
     reorderPlaylist(oldIndex: number, newIndex: number) {
-      const item = this.playlist.splice(oldIndex, 1)[0]
+      if (oldIndex === newIndex || oldIndex < 0 || oldIndex >= this.playlist.length || newIndex < 0 || newIndex >= this.playlist.length)
+        return
+      const [item] = this.playlist.splice(oldIndex, 1)
       this.playlist.splice(newIndex, 0, item)
-
-      // 更新 currentIndex
-      if (this.currentIndex === oldIndex) {
-        this.currentIndex = newIndex
-      }
-      else {
-        if (oldIndex < this.currentIndex && newIndex >= this.currentIndex) {
-          this.currentIndex--
-        }
-        else if (oldIndex > this.currentIndex && newIndex <= this.currentIndex) {
-          this.currentIndex++
-        }
-      }
+      this.currentIndex = indexAfterMove(this.currentIndex, oldIndex, newIndex)
     },
 
     setVolume(v: number) {
@@ -671,35 +588,7 @@ export const usePlayerStore = defineStore('player', {
 
     setMediaSessionEnabled(enabled: boolean) {
       this.enableMediaSession = enabled
-      if (!enabled) {
-        setupMediaSessionHandlers(null)
-        clearMediaSession()
-        return
-      }
-      setupMediaSessionHandlers({
-        play: () => {
-          if (!this.isPlaying)
-            this.togglePlay()
-        },
-        pause: () => {
-          if (this.isPlaying)
-            this.togglePlay()
-        },
-        playNext: () => this.playNext(),
-        playPrev: () => this.playPrev(),
-        seek: (time: number) => this.seek(time),
-      })
-      if (this.currentSong)
-        updateMediaSession(this.currentSong)
-      if ('mediaSession' in navigator) {
-        navigator.mediaSession.playbackState = this.currentSong ? (this.isPlaying ? 'playing' : 'paused') : 'none'
-        if (Number.isFinite(this.duration) && this.duration > 0) {
-          try {
-            navigator.mediaSession.setPositionState({ duration: this.duration, playbackRate: 1, position: Math.max(0, Math.min(this.currentTime, this.duration)) })
-          }
-          catch {}
-        }
-      }
+      configureMediaSession(enabled ? this : null)
     },
 
     setNormalization(enabled: boolean) {
@@ -731,14 +620,8 @@ export const usePlayerStore = defineStore('player', {
     fetchLyric() {
       const revision = ++this.lyricRequestRevision
       const song = this.currentSong
-      if (!song) {
-        this.lyricData = ''
-        this.lyricTranslation = ''
-        return
-      }
-
-      const provider = song.platforms ? selectLyricProvider(song.platforms, this.lyricsSource) : null
-      if (!provider) {
+      const provider = song?.platforms ? selectLyricProvider(song.platforms, this.lyricsSource) : null
+      if (!song || !provider) {
         this.lyricData = ''
         this.lyricTranslation = ''
         return
@@ -762,71 +645,13 @@ export const usePlayerStore = defineStore('player', {
   },
 
   persist: {
-    afterHydrate: ({ store }) => {
-      store.syncShuffleState()
-      store.sleepTimerPreferences = normalizeSleepTimerPreferences(store.sleepTimerPreferences ?? {})
-      if (typeof store.enableMediaSession !== 'boolean')
-        store.enableMediaSession = true
-      if (!['ask', 'replace', 'insert-next'].includes(store.songListPlayBehavior))
-        store.songListPlayBehavior = 'ask'
-      if (!['ask', 'insert-next', 'append'].includes(store.songQueueAddBehavior))
-        store.songQueueAddBehavior = 'ask'
-      store.spectrumSettings = normalizeSpectrumSettings(store.spectrumSettings ?? {})
-      if (store.playerBarTheme !== 'dark')
-        store.playerBarTheme = 'follow'
-      if (store.mobileFullscreenLayout !== 'lyrics' && store.mobileFullscreenLayout !== 'cover')
-        store.mobileFullscreenLayout = 'cover'
-      if (!fullscreenBackgroundOptions.some(option => option.value === store.fullscreenBackgroundStyle))
-        store.fullscreenBackgroundStyle = 'default'
-      if (!fullscreenCoverOptions.some(option => option.value === store.fullscreenCoverShape))
-        store.fullscreenCoverShape = 'square'
-      if (typeof store.fullscreenCoverRotation !== 'boolean')
-        store.fullscreenCoverRotation = false
-      if (typeof store.fullscreenCoverBorder !== 'boolean')
-        store.fullscreenCoverBorder = false
-      if (typeof store.immersiveModeEnabled !== 'boolean')
-        store.immersiveModeEnabled = true
-      if (typeof store.useWordLyrics !== 'boolean')
-        store.useWordLyrics = true
-      if (typeof store.showFullscreenLyrics !== 'boolean')
-        store.showFullscreenLyrics = true
-      const { min, max, step } = lyricsFontWeightRange
-      const weight = store.lyricsFontWeight
-      if (typeof weight !== 'number' || weight < min || weight > max || (weight - min) % step !== 0)
-        store.lyricsFontWeight = defaultLyricsDisplay.lyricsFontWeight
-      if (!Number.isFinite(store.lyricsOffset))
-        store.lyricsOffset = defaultLyricsDisplay.lyricsOffset
-    },
+    afterHydrate: ({ store }) => store.restorePlayerState(),
     pick: [
       'playlist',
       'currentIndex',
       'playMode',
       'shuffleState',
-      'songListPlayBehavior',
-      'songQueueAddBehavior',
-      'volume',
-      'quality',
-      'showSpectrum',
-      'spectrumSettings',
-      'enableAudioContext',
-      'normalizeVolume',
-      'enableMediaSession',
-      'showTranslation',
-      'showFullscreenLyrics',
-      'lyricsOffset',
-      'lyricsFontSize',
-      'lyricsFontWeight',
-      'lyricsPerspective',
-      'lyricsSource',
-      'useWordLyrics',
-      'playerBarTheme',
-      'mobileFullscreenLayout',
-      'fullscreenBackgroundStyle',
-      'fullscreenCoverShape',
-      'fullscreenCoverRotation',
-      'fullscreenCoverBorder',
-      'immersiveModeEnabled',
-      'sleepTimerPreferences',
+      ...playerPreferenceKeys,
     ],
   },
 })
