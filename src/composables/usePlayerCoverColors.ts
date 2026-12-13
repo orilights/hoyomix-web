@@ -1,7 +1,7 @@
 import { createSharedComposable } from '@vueuse/core'
 import { usePlayerStore } from '@/store/player'
-import { getCoverUrl } from '@/utils'
 import { fallbackCoverColors, getImageColors } from '@/utils/cover'
+import { getCoverUrl } from '@/utils/resources'
 
 // 全屏背景、频谱及设置预览共享一个监听器和一次图片解码/取色。
 export const usePlayerCoverColors = createSharedComposable(() => {

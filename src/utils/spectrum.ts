@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 
-export interface SpectrumSettings {
+interface SpectrumSettings {
   colorMode: 'custom' | 'cover'
   color: string
   count: number

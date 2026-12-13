@@ -1,11 +1,24 @@
-import type { AudioQuality, FullscreenBackgroundStyle } from '@/types/player'
+import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape } from '@/types/player'
 import { t } from '@/i18n'
 
 export const apiBase = import.meta.env.VITE_API_BASE as string
+export const newsApiBase = 'https://news-api.amarea.cn'
 export const resourceBase = import.meta.env.VITE_RESOURCE_BASE as string
 export const userApiBase = import.meta.env.VITE_USER_API_BASE as string
 
 export const siteUrl = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/+$/, '') ?? ''
+
+export const fullscreenCoverOptions: { value: FullscreenCoverShape, label: string }[] = [
+  { value: 'square', get label() {
+    return t('Settings.square')
+  } },
+  { value: 'circle', get label() {
+    return t('Settings.circle')
+  } },
+  { value: 'vinyl', get label() {
+    return t('Settings.vinyl')
+  } },
+]
 
 export const fullscreenBackgroundOptions: { value: FullscreenBackgroundStyle, label: string }[] = [
   { value: 'default', get label() {
@@ -27,7 +40,7 @@ export const audioQualityOptions: { value: AudioQuality, label: string, key: str
   }, key: 'mp3_320', desc: 'MP3 320kbps' },
   { value: 1, get label() {
     return t('index.standard')
-  }, key: 'mp3_128', desc: 'MP3 128kbps' },
+  }, key: 'opus_96', desc: 'Opus 96kbps' },
 ]
 
 export function getQualityLabel(q: AudioQuality): string {
@@ -44,7 +57,7 @@ export function getQualityName(q: number): string {
 }
 
 // 媒体源区域标签配置（名称与徽标样式）
-export interface MediaSourceRegionOption {
+interface MediaSourceRegionOption {
   value: string
   label: string
   badgeClass: string
@@ -79,7 +92,14 @@ export const artistTypeSort = [
   '人声',
 ]
 
-export const lyricTimeRegex = /\[\d{2}:\d{2}\.\d{2,3}(?:\.\d{3})?\]/
+export const lyricsFontSizeRange = { min: 12, max: 48 }
+export const lyricsFontWeightRange = { min: 300, max: 700, step: 100 }
+export const defaultLyricsDisplay = {
+  lyricsOffset: 0,
+  lyricsFontSize: 16,
+  lyricsFontWeight: 400,
+  lyricsPerspective: false,
+}
 
 export const mobileUserAgentRegex = /iPhone|phone|android|iPod|pad|iPad/i
 

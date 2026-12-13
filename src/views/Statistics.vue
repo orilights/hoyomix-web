@@ -5,7 +5,7 @@ import { formatNumber, i18n, t } from '@/i18n'
 
 import { useMainStore } from '@/store/main'
 import { useThemeStore } from '@/store/theme'
-import { formatDuration } from '@/utils'
+import { formatDuration } from '@/utils/time'
 
 const VChart = defineAsyncComponent(() =>
   import('@/utils/echarts').then(m => m.VChart),
@@ -45,10 +45,6 @@ const totalSongs = computed(() =>
 
 const totalDuration = computed(() =>
   albumList.value.reduce((acc, a) => acc + Number(a.totalDuration), 0),
-)
-
-const totalProducts = computed(() =>
-  new Set(albumList.value.map(a => a.productName)).size,
 )
 
 interface YearStats {
@@ -210,7 +206,7 @@ const durationChartOption = computed<EChartsOption>(() => ({
           {{ t('Home.games_covered') }}
         </div>
         <div class="text-2xl md:text-3xl font-bold mt-1">
-          {{ formatNumber(totalProducts) }}
+          {{ formatNumber(store.productList.length) }}
         </div>
       </div>
     </div>

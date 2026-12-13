@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SongListItemInfo } from '@/types/core'
 import { t } from '@/i18n'
-import { goNeteaseClient } from '@/utils'
+import { goNeteaseClient } from '@/utils/client'
 
 interface DropdownOption {
   label: string
@@ -95,7 +95,7 @@ const infoEditOptions = computed<DropdownOption[]>(() => {
   if (props.canEditRegion) {
     options.push({ label: t('MusicActions.linked_regions'), onClick: () => emit('editRegion') })
   }
-  // options.push({ label: '视频关联', onClick: () => emit('editVideo') })
+  options.push({ label: t('MusicActions.video_links'), onClick: () => emit('editVideo') })
   return options
 })
 </script>

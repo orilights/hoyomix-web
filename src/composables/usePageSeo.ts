@@ -2,7 +2,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import { appTitle, siteUrl } from '@/constants'
 
-export interface PageSeoOptions {
+interface PageSeoOptions {
   /** 页面标题(不含站点名后缀) */
   title: MaybeRefOrGetter<string | null | undefined>
   /** 页面描述 */

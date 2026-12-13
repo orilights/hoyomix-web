@@ -4,7 +4,7 @@ import { useTagAlbumsQuery } from '@/composables/queries'
 import { usePageSeo } from '@/composables/usePageSeo'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { getProductIconUrl } from '@/utils'
+import { getProductIconUrl } from '@/utils/resources'
 
 const route = useRoute()
 const store = useMainStore()

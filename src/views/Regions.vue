@@ -14,7 +14,9 @@ import { buildRegionIndex } from '@/utils/regions'
 const route = useRoute()
 const router = useRouter()
 const store = useMainStore()
-const games = [{ value: 'genshin', label: '原神' }]
+const games = computed(() => store.productList
+  .filter(product => product.alias === 'genshin')
+  .map(product => ({ value: product.alias, label: product.name })))
 const game = computed(() => typeof route.query.game === 'string' ? route.query.game : 'genshin')
 const supported = computed(() => game.value === 'genshin')
 const regionId = computed(() => {
@@ -39,7 +41,6 @@ const sortOptions: { value: MapSongsSort, label: string }[] = [
 ]
 const sort = computed<MapSongsSort>(() => sortOptions.find(option => option.value === store.regionSongsSort)?.value ?? 'region')
 const sortLabel = computed(() => sortOptions.find(option => option.value === sort.value)!.label)
-const sortMenu = computed(() => sortOptions.map(option => ({ label: option.label, onClick: () => setSort(option.value) })))
 const treeQuery = useMapTreeQuery(game, supported, true)
 const tree = computed(() => treeQuery.data.value ?? [])
 const index = computed(() => buildRegionIndex(tree.value))
@@ -90,10 +91,10 @@ function selectRegion(id: number) {
   void router.push({ name: 'Regions', query: { game: game.value, region: String(id), children: String(includeChildren.value) } })
 }
 
-function setSort(value: MapSongsSort) {
-  if (value === sort.value)
-    return
-  store.regionSongsSort = value
+function setSort(value: string | number) {
+  const option = sortOptions.find(item => item.value === value)
+  if (option)
+    store.regionSongsSort = option.value
 }
 
 function setChildren(value: boolean) {
@@ -184,14 +185,20 @@ async function playAll() {
                 {{ selection.node.name }}
               </h2>
               <span v-if="songsQuery.isSuccess.value" class="text-sm text-gray-500 dark:text-gray-400">{{ t('Random.song_alternate', { p0: total }, Number(total)) }}</span>
-              <Dropdown :options="sortMenu" alignment="right" class="ml-auto">
-                <AppButton :aria-label="t('Regions.song_order', { p0: sortLabel })">
-                  <LucideMapPinned v-if="sort === 'region'" class="size-4" />
-                  <LucideClockArrowUp v-else-if="sort === 'album_asc'" class="size-4" />
-                  <LucideClockArrowDown v-else class="size-4" />
-                  {{ sortLabel }}<LucideChevronDown class="size-3.5" />
-                </AppButton>
-              </Dropdown>
+              <AppSelect
+                class="ml-auto"
+                placement="bottom-start"
+                :options="sortOptions"
+                :model-value="sort"
+                :aria-label="t('Regions.song_order', { p0: sortLabel })"
+                @update:model-value="setSort"
+              >
+                <template #prefix>
+                  <LucideMapPinned v-if="sort === 'region'" class="size-4 shrink-0" />
+                  <LucideClockArrowUp v-else-if="sort === 'album_asc'" class="size-4 shrink-0" />
+                  <LucideClockArrowDown v-else class="size-4 shrink-0" />
+                </template>
+              </AppSelect>
               <label class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 cursor-pointer">
                 <input type="checkbox" class="accent-blue-500" :checked="includeChildren" @change="setChildren(($event.target as HTMLInputElement).checked)">{{ t('Regions.include_subregions') }}</label>
               <AppButton variant="primary" :disabled="!songs.length || songsQuery.isFetching.value || playbackBusy" @click="playAll">

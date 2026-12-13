@@ -3,15 +3,17 @@ import { useMediaQuery } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import draggable from 'vuedraggable'
 import { useDragAutoScroll } from '@/composables/useDragAutoScroll'
+import { usePlayerSheetDrag } from '@/composables/usePlayerSheetDrag'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { usePlayerStore } from '@/store/player'
-import { formatDuration, getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 import { getShuffleQueueIds } from '@/utils/shuffle'
+import { formatDuration } from '@/utils/time'
 
 const player = usePlayerStore()
 const auth = useAuthStore()
-const { playlist, currentIndex, showPlaylist, isFullscreen, playMode, shuffleState } = storeToRefs(player)
+const { playlist, currentIndex, showPlaylist, playMode, shuffleState } = storeToRefs(player)
 const isShuffle = computed(() => playMode.value === 'shuffle')
 const displayedPlaylist = computed(() => {
   const entries = playlist.value.map((song, index) => ({ song, index, key: `${song.songId}:${index}` }))
@@ -33,106 +35,17 @@ const { isDragging: isQueueDragging, start: startQueueScroll, stop: stopQueueScr
   () => queuePanel.value?.querySelector<HTMLElement>('[data-overlayscrollbars-viewport]'),
   () => isMobileViewport.value ? 80 : 160,
 )
-let dragOffset = 0
-let dragStartOffset = 0
-let headerPointerId: number | null = null
-let headerPointerTarget: HTMLElement | null = null
-let headerPointerStart: { x: number, y: number } | null = null
-let dragDirection: 'pending' | 'vertical' = 'pending'
-
-function setDragOffset(offset: number) {
-  dragOffset = offset
-  // Keep per-frame movement out of Vue's render cycle and the draggable song list.
-  queuePanel.value?.style.setProperty('--queue-drag-offset', `${offset}px`)
-}
-
-function releaseHeaderPointer() {
-  const pointerId = headerPointerId
-  const target = headerPointerTarget
-  headerPointerId = null
-  headerPointerTarget = null
-  headerPointerStart = null
-  queuePanel.value?.classList.remove('queue-header-dragging')
-  if (pointerId !== null && target?.hasPointerCapture(pointerId))
-    target.releasePointerCapture(pointerId)
-}
-
-function cancelHeaderDrag() {
-  releaseHeaderPointer()
-  setDragOffset(0)
-}
-
-function onHeaderPointerDown(event: PointerEvent) {
-  if (isQueueDragging.value)
-    return
-  if (!isMobileViewport.value || event.pointerType === 'mouse')
-    return
-  if (!event.isPrimary) {
-    cancelHeaderDrag()
-    return
-  }
-  const panel = queuePanel.value
-  if (!panel)
-    return
-  // A new grab interrupts a rebound at its visible position, not its target (0px).
-  const transform = getComputedStyle(panel).transform
-  dragStartOffset = transform === 'none' ? 0 : Math.max(0, new DOMMatrixReadOnly(transform).m42)
-  panel.classList.add('queue-header-dragging')
-  setDragOffset(dragStartOffset)
-  headerPointerStart = { x: event.clientX, y: event.clientY }
-  headerPointerId = event.pointerId
-  headerPointerTarget = event.currentTarget as HTMLElement
-  dragDirection = 'pending'
-}
-
-function onHeaderPointerMove(event: PointerEvent) {
-  if (event.pointerId !== headerPointerId || !headerPointerStart)
-    return
-  const deltaX = event.clientX - headerPointerStart.x
-  const deltaY = event.clientY - headerPointerStart.y
-  if (dragDirection === 'pending') {
-    if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8)
-      return
-    if (Math.abs(deltaX) > Math.abs(deltaY)) {
-      cancelHeaderDrag()
-      return
-    }
-    dragDirection = 'vertical'
-    // Retarget the click only after a drag, so taps still reach the original button.
-    headerPointerTarget?.setPointerCapture(event.pointerId)
-  }
-  setDragOffset(Math.max(0, dragStartOffset + deltaY))
-}
-
-function onHeaderPointerUp(event: PointerEvent) {
-  if (event.pointerId !== headerPointerId)
-    return
-  releaseHeaderPointer()
-  if (dragDirection === 'vertical' && dragOffset > 80)
-    showPlaylist.value = false
-  else
-    setDragOffset(0)
-}
-
-function onHeaderPointerCancel(event: PointerEvent) {
-  if (event.pointerId === headerPointerId)
-    cancelHeaderDrag()
-}
-
-watch(isMobileViewport, cancelHeaderDrag)
+const queueHeaderDrag = usePlayerSheetDrag(queuePanel, showPlaylist, computed(() => isMobileViewport.value && !isQueueDragging.value), () => {
+  showPlaylist.value = false
+})
 watch([showPlaylist, isShuffle], ([visible, shuffled]) => {
   if (!visible || shuffled)
     stopQueueScroll()
 })
-onBeforeUnmount(releaseHeaderPointer)
 
 const playlistSongIds = computed(() => displayedPlaylist.value.map(entry => entry.song.songId))
 
 watch(showPlaylist, async (val) => {
-  if (val)
-    cancelHeaderDrag()
-  else
-    releaseHeaderPointer()
   if (val && currentIndex.value >= 0) {
     await nextTick()
     document.querySelector(`[data-playlist-index="${currentIndex.value}"]`)?.scrollIntoView({ block: 'center' })
@@ -174,28 +87,20 @@ function clearAll() {
 </script>
 
 <template>
-  <Transition name="playlist-panel">
+  <Transition name="player-panel">
     <div
       v-show="showPlaylist"
-      class="player-queue fixed inset-0 z-80 flex justify-end pb-[72px]"
+      class="player-sheet queue-sheet fixed inset-0 z-80 flex justify-end"
       @click.self="showPlaylist = false"
     >
       <div
         ref="queuePanel"
-        class="w-full max-w-md h-full backdrop-blur-xl flex flex-col shadow-2xl border-l border-white/10"
-        :class="{
-          'bg-gray-900/95': !isFullscreen,
-          'bg-gray-900/20': isFullscreen,
-        }"
+        class="queue-panel player-sheet-panel w-full max-w-md h-full flex flex-col shadow-2xl"
         @click.stop
       >
         <div
-          class="queue-header flex items-center justify-between px-4 py-3 border-b border-white/10"
-          @pointerdown="onHeaderPointerDown"
-          @pointermove="onHeaderPointerMove"
-          @pointerup="onHeaderPointerUp"
-          @pointercancel="onHeaderPointerCancel"
-          @lostpointercapture.self="onHeaderPointerCancel"
+          class="player-sheet-header flex items-center justify-between px-4 py-3 border-b border-white/10"
+          v-on="queueHeaderDrag"
         >
           <div class="text-white font-bold">
             {{ t('PlayerBar.queue') }}<span class="text-white/50 text-sm font-normal ml-2">{{ t('Random.song', { p0: displayedPlaylist.length }, Number(displayedPlaylist.length)) }}</span>
@@ -313,49 +218,41 @@ function clearAll() {
 </template>
 
 <style scoped>
-@media (max-width: 767px) {
-  .player-queue {
-    align-items: flex-end;
-    padding-bottom: 0;
-    background: rgb(0 0 0 / 35%);
+@media (min-width: 768px) {
+  .queue-sheet {
+    --queue-gap: 12px;
+    padding: var(--queue-gap) var(--queue-gap) calc(72px + var(--queue-gap));
   }
-  .player-queue > div:last-child {
-    width: 100%;
-    max-width: none;
-    height: 75%;
-    max-height: calc(100% - max(16px, env(safe-area-inset-top)));
-    padding-bottom: env(safe-area-inset-bottom);
-    border-radius: 20px 20px 0 0;
-    background: rgb(17 24 39 / 95%);
-    transform: translateY(var(--queue-drag-offset, 0px));
-    transition: transform 0.3s ease;
+
+  .queue-panel {
+    overflow: hidden;
   }
-  .player-queue > .queue-header-dragging:last-child {
-    transition: none;
-  }
-  .queue-header {
-    user-select: none;
-    touch-action: none;
-  }
-  .player-queue.playlist-panel-enter-from > div:last-child,
-  .player-queue.playlist-panel-leave-to > div:last-child { transform: translateY(100%); }
 }
 
-.playlist-panel-enter-active,
-.playlist-panel-leave-active {
+@media (max-width: 767px) {
+  .queue-panel > * {
+    /* 只有抽屉面板读取位移，避免每次下拉都重新计算歌曲行的样式。 */
+    --sheet-drag-offset: 0px;
+  }
+}
+
+.player-panel-enter-active,
+.player-panel-leave-active {
   transition: all 0.3s ease;
 }
-.playlist-panel-enter-active > div:last-child,
-.playlist-panel-leave-active > div:last-child {
+.player-panel-enter-active > .queue-panel,
+.player-panel-leave-active > .queue-panel {
   transition: transform 0.3s ease;
 }
 
-.playlist-panel-enter-from,
-.playlist-panel-leave-to {
+.player-panel-enter-from,
+.player-panel-leave-to {
   background-color: transparent;
 }
-.playlist-panel-enter-from > div:last-child,
-.playlist-panel-leave-to > div:last-child {
-  transform: translateX(100%);
+.player-panel-enter-from > .queue-panel,
+.player-panel-leave-to > .queue-panel {
+  transform: translateX(calc(100% + var(--queue-gap, 0px)));
 }
 </style>
+
+<style scoped src="./player-panels.css"></style>

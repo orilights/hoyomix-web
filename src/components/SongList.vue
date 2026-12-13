@@ -9,7 +9,8 @@ import { useDragAutoScroll } from '@/composables/useDragAutoScroll'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { formatDuration, getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
+import { formatDuration } from '@/utils/time'
 
 type DisplayRow
   = | { type: 'group', key: string, label: string }

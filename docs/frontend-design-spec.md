@@ -1,255 +1,167 @@
 # HOYO-MiX Online 前端设计规范
 
-视觉样式见 **[visual-style-spec.md](./visual-style-spec.md)**（色彩、排版、间距、动效、玻璃拟态、控件等取值不在此重复）。
-
-本规范覆盖架构、目录、状态、数据、播放器、布局与工程化约定，作为开发与维护的参考基准。
-
-应用主题由独立的 `theme` Pinia store 管理，`ThemeMode` 为 `'system' | 'light' | 'dark'`，默认 `'system'`；仅持久化 `mode`，`isDark` 根据用户选择与系统偏好计算。初始化在应用挂载前完成，监听系统明暗变化，并同步根元素 `dark` class、`color-scheme` 与浏览器 `theme-color`。入口页内脚本提前读取同一存储键 `theme`，异常或无效记录回退至跟随系统，减少首屏闪烁。设置页和导航栏复用 `ThemeSwitcher`，分别提供三档单选与循环切换。
-
----
+本文说明各层职责、数据流和跨模块约束。控件样式、布局尺寸与动效见[视觉样式规范](./visual-style-spec.md)，提交与发布流程见[项目指引](../AGENTS.md)。
 
 ## 1. 项目概述
 
-米哈游（HoYoverse）游戏原声带（OST）在线收听网站，收录原神、星穹铁道、绝区零、崩坏 3/学园 2、未定事件簿等游戏的专辑与歌曲，提供在线播放、歌词、歌单、随机播放、排行榜、统计、账号与收藏。纯前端 SPA，数据来自独立音乐/用户 API。
-
----
+HOYO-MiX Online 是游戏原声带在线收听网站，采用纯前端 SPA 架构。音乐和用户数据来自独立 API。页面按路由切换，播放、会话和用户偏好由应用全局管理。
 
 ## 2. 技术栈
 
-| 类别 | 选型 |
+| 领域 | 选型 |
 | --- | --- |
-| 框架/构建 | Vue 3.5（`<script setup>` + TS 6）、Vite 8 + rolldown |
-| 路由/状态 | vue-router 5（History 模式）、Pinia 4 + `pinia-plugin-persistedstate` |
-| 数据请求 | @tanstack/vue-query 5（读取）、原生 fetch 封装（写入） |
-| 样式/图标 | UnoCSS（`unocss/vite` + `@unocss/preset-wind3`）、@lucide/vue |
-| 其他 | OverlayScrollbars、ECharts 6 + vue-echarts、better-auth、vue-sonner、vuedraggable、@vueuse/core |
-| 代码规范 | @antfu/eslint-config（无分号、单引号、2 空格） |
-
----
+| 应用与构建 | Vue 3.5（`<script setup>`）、TypeScript 6 严格模式、Vite 8 + Rolldown |
+| 路由与状态 | Vue Router 5、Pinia 4、pinia-plugin-persistedstate |
+| 数据与认证 | TanStack Vue Query 5、Fetch API、better-auth |
+| 界面与国际化 | UnoCSS（preset-wind3）、@lucide/vue、Vue I18n、OverlayScrollbars、vue-sonner |
+| 音频与图表 | HTMLAudioElement、Web Audio、Media Session、ECharts 6 + vue-echarts |
 
 ## 3. 目录结构
 
-```
-plugins/            # 自定义 Vite 插件（buildInfo、injectHead）
-src/
-├── main.ts         # 应用入口（装配 router/pinia/vue-query/scrollbars）
-├── App.vue         # 全局壳：BackgroundLayer + Header + 路由视图 + 播放器 + Toaster
-├── api/            # 按业务拆分接口（music / comment / notification / emoticon / media / misc）
-├── composables/queries.ts  # vue-query hooks（useXxxQuery）
-├── store/          # Pinia：main、player、auth、media-source
-├── router/         # routes.ts（懒加载路由表）+ index.ts
-├── views/          # 页面级组件
-├── components/     # common/、player/、playlist/、user/、icon/、业务组件
-├── constants/      # 常量与环境变量（音质、产品映射、媒体源区域等）
-├── types/          # 数据模型（TS 接口）
-├── utils/          # 纯函数（时间、歌词、封面、播放器、Media Session 等）
-└── assets/         # tailwind.css、style.css、图片
-```
+下表路径相对 `src/`。项目根目录的 `plugins/` 存放 Vite 插件，`service-worker/` 存放独立 Worker 源码。
 
----
+| 位置 | 职责 |
+| --- | --- |
+| `main.ts`、`App.vue` | 应用初始化、全局布局与跨页面任务 |
+| `router/`、`views/` | 路由配置与页面编排 |
+| `components/` | `common/` 存放通用控件，其余按业务组织 |
+| `api/`、`composables/` | 业务接口、查询与可复用的响应式逻辑 |
+| `store/` | 跨组件状态与业务动作 |
+| `types/`、`constants/` | 数据模型、常量与环境配置 |
+| `utils/` | 纯函数、播放器引擎与浏览器能力封装 |
+| `i18n/`、`assets/` | 翻译与本地化格式化、全局样式与静态资源 |
 
 ## 4. 架构与分层
 
-- **API 层（`api/`）**：按业务拆分网络接口。音乐服务接口位于 `music.ts`，表情目录位于 `emoticon.ts`，媒体源测速位于 `media.ts`，更新日志等难归类接口位于 `misc.ts`。`utils/fetch.ts` 的 `fetchJson`/`fetchJsonMutation` 提供统一请求封装（`credentials: include`、404 抛 `NotFoundError`、`{error}` 消息），接口以 `xxxApi` 命名。
-- **数据访问层（`composables/queries.ts`）**：`useXxxQuery` 封装 queryKey、enabled、staleTime。
-- **状态层（`store/*`）**：Pinia 承载全局 UI 与播放器状态。
-- **工具层（`utils/*`）**：算法与展示辅助函数；纯格式化函数接收显式语言参数，展示封装读取当前界面语言。
-- **视图/组件层**：页面与通用/业务组件。
+页面组合业务组件，组件通过查询 Hook 读取服务端数据，通过 store 动作或 mutation 发起写入。接口层负责请求与响应处理，组件不直接调用 `fetch`。
 
-> 约定：**读取走 vue-query，写入走 store 内直接调 API**。跨组件/持久化/高频状态进 Pinia；查询结果需全局共享时用 `watch(..., { immediate: true })` 反填 store（如 `main` 的 `albumList`）。
+按状态的来源和生命周期选择存放位置：
 
-### 4.1 启动流程（`main.ts`）
+- **服务端数据**由 Vue Query 缓存。只有全局业务逻辑需要直接使用时，才将查询结果同步到 Pinia，并覆盖首次加载和后续更新。
+- **跨页面状态**由 Pinia 管理，包括播放队列、会话派生状态与用户偏好。
+- **局部交互状态**保留在组件或 composable 中。需要通过链接分享或浏览器前进、后退恢复的状态放入路由。
 
-`OverlayScrollbars` 插件 → `createPinia`+持久化 → `app.use(router/pinia/VueQueryPlugin)` → 挂载。`App.vue` 内为主内容区装配 OverlayScrollbars、初始化播放器，拉取专辑列表与应用配置，装配认证会话。
+### 4.1 应用初始化
+
+`main.ts` 注册应用插件，挂载前恢复语言与主题。`App.vue` 负责全局数据、会话同步和播放器生命周期。页面卸载不得中断播放或定时任务。
 
 ### 4.2 前端语言与翻译约定
 
-- Vue I18n 使用 Composition API，全局入口位于 `src/i18n/`；`zh-CN`（简体中文）、`zh-TW`（繁体中文）、`en`（English）的 JSON 资源随应用加载，缺少译文时回退简体中文。资源采用业务语义 key，三种语言必须拥有相同 key 和命名插值参数。
-- 独立 `language` store 只持久化 `preference: 'auto' | 'zh-CN' | 'zh-TW' | 'en'`，默认 `auto`。挂载前恢复偏好并初始化语言，更新 `html lang` 与 `og:locale`。存储损坏、无效值或存储不可用时仍可正常使用；设置页“外观 → 语言”提供切换入口。
-- 自动模式只看浏览器第一首选语言（`navigator.languages[0]`，缺失时使用 `navigator.language`）。中文显式 `Hans` / `Hant` 优先于地区；`TW/HK/MO` 使用繁体，其他中文使用简体；非中文使用英文，缺失或格式无效时使用简体。自动模式响应 `languagechange`，手动模式优先于环境，恢复自动模式时重新识别。
-- 仅翻译前端自有文案，包括操作、选项标签、状态、校验、错误兜底、图表、tooltip 和无障碍名称。接口返回的名称、描述、歌词、标签、制作角色、公告、更新日志、用户内容及错误消息保持原样；不添加语言请求参数、语言路由或改变查询缓存、排序、提交值。公告缺省标题在显示层翻译，参与已有已读标识计算的规范化数据保持稳定。
-- 组件与展示辅助函数通过 `@/i18n` 的 `t`、`formatNumber` 使用当前语言；`t` 支持命名插值和第三参数单复数计数，数字插值自动本地化。选项使用响应式计算或标签 getter，避免在模块初始化时固定译文。SEO 文案传入 getter / computed；图表配置显式依赖语言。切换不重新挂载页面，不重置播放、表单、弹窗或滚动。
-- 组合数量与单位时翻译完整句子，英文提供单复数分支；不要拼接中文量词。原始文本不得作为翻译 key，也不对页面或后端字段运行简繁转换。`useLocalizedText` 保留持续校验提示的生成函数，`LocalizedError` 保留前端错误 key 与参数，使这些提示随语言更新；后端消息保留字符串，已经弹出的 Toast 保留创建时语言。
-- `src/i18n/formatters.ts` 提供显式 locale 的纯格式化函数，`utils/time.ts` 为前端提供当前语言封装，保留现有相对时间阈值和本地时区。仅日期字符串按日历日期格式化，避免 UTC 解析造成跨日；歌曲时长仍为 `mm:ss` / `h:mm:ss`，输入值、API 参数和排序数据保持原格式。
-- 新增文案时同步维护三份资源，检查语言识别、持久化与异常存储、资源 key / 插值一致性、消息编译、单复数与格式化、原文透传和公告标识稳定性。浏览器验收需覆盖语言切换、刷新恢复、窄屏长文案及真实 Chromium 109，不能用修改 UA 代替。
-
----
+- 使用 Vue I18n Composition API。简体中文、繁体中文和英文资源的语义 key 与命名插值参数必须一致，缺译时回退简体中文。
+- 默认跟随浏览器第一首选语言。中文优先识别 Hans / Hant，再按地区区分，台湾、香港、澳门使用繁体。其他语言使用英文，无法识别时回退简体中文。仅自动模式响应系统语言变化。
+- 只翻译前端自有文案，包括校验提示、错误兜底和无障碍名称。接口内容、用户输入与服务端消息保留原文。语言切换不改变请求参数、缓存键、排序、提交值或公告已读标识。
+- 通过 `@/i18n` 响应式生成文案，选项、图表、页面标题和持续显示的提示应随语言更新。切换语言同步文档语言与地区元数据，保留播放、表单、弹窗和滚动状态。
+- 数量与单位按完整语句翻译，英文处理单复数。纯格式化函数显式接收语言参数。时间按本地时区展示，纯日期按日历日期处理，避免跨日。播放时长保留 `mm:ss` 或 `h:mm:ss`。
 
 ## 5. 路由设计
 
-History 模式，全部 `() => import(...)` 懒加载；`scrollBehavior` 返回时保留滚动位置（延迟 100ms），否则回顶。路由表中路径、名称、视图一一对应，页面统一 `() => import('@/views/...')`。要点：`Music` 视图同时服务「专辑内单曲」与「歌单内单曲」两条路由；`/:pathMatch(.*)*` 兜底 404。新增页面：在 `routes.ts` 加一条 → 在 `views/` 建 `.vue`。
-
----
+使用 History 模式，在 `router/routes.ts` 集中注册路由，按需加载 `views/` 中的页面。同一视图可复用在不同业务路径下。历史导航恢复滚动位置，普通跳转回到顶部。未匹配路径由 404 路由兜底。
 
 ## 6. 状态管理（Pinia）
 
 | Store | 职责 |
 | --- | --- |
-| `main` | 专辑/产品列表、背景 `backgroundUrl`、搜索开关、专辑布局偏好 `albumLayoutMap`、随机歌单配置与结果、收藏 `favoriteSongIds`/`favoritePlaylistIds` |
-| `player` | 播放器状态机（见 §8） |
-| `media-source` | 媒体源选择与延迟测速：`selectedSource` + 自动模式最低延迟节点 → `effectiveSource`；`testLatency()` 多轮 HEAD 测速取均值 |
-| `auth` | better-auth `useSession()` 派生 `user`/`isLoggedIn`；`requireLogin()` 守卫 |
+| `main` | 产品与专辑、收藏、随机歌单及全局界面状态 |
+| `player`、`audio-effects`、`media-source` | 播放与队列、音效偏好、媒体源选择与测速 |
+| `auth`、`notice` | 会话与登录守卫、公告阅读和提示记录 |
+| `language`、`theme` | 用户偏好与当前生效的语言、明暗主题 |
 
-约定：持久化用 `persist: { pick: [...] }` 指定字段；`main` 收藏采用**乐观更新**（先改本地、失败回滚并抛错）。`auth`/`media-source` 用 setup 语法，`main`/`player` 用 options 语法。
-
----
+- 持久化通过 `persist.pick` 显式列出字段。恢复时校验旧数据，存储不可用或记录无效时使用默认值。
+- 主题与语言只持久化用户选择，实际值结合系统偏好计算。首屏脚本与主题 store 使用相同存储键和回退规则，保持根元素、浏览器配色与应用主题一致。
+- 产品及别名以 `/app-config` 为准。页面复用 `main.productList` 的全库歌曲数降序，同数保留配置顺序。子集用 `main.sortProductKeys` 排序，未配置项置后，局部筛选不改变顺序。
 
 ## 7. 数据层
 
-### 公告
+### 请求与缓存
 
-公告读取配置服务 `hoyomix.notice` 的有序 JSON 数组字符串，每个元素包含 `title`、`summary`、`publishedAt`、`updatedAt`、`important`、`content`，正文为 Markdown。通过 `api/misc.ts` → `useNoticeQuery` 读取，staleTime 为 1 小时。只接受数组，不兼容旧单篇对象；空配置/空数组隐藏，空正文条目不展示，格式错误可重试。顺序由管理端保存的数组决定，不再按日期重排。
+1. 在 `api/` 按业务定义接口，复用 `utils/fetch.ts` 的 `fetchJson` 或 `fetchJsonMutation`。默认携带凭据，资源不存在时统一处理 `NotFoundError`。服务地址由 `constants/` 集中读取 `VITE_*` 配置。
+2. 在 `composables/queries/` 按业务定义 `useXxxQuery`，通过 `composables/queries.ts` 统一导出。影响结果的响应式参数纳入 `queryKey`，通过 `enabled` 控制查询前提。查询结果默认在 5 分钟后标记为过期，失败重试一次，窗口聚焦不重新拉取。按数据时效覆盖默认值。
+3. 组件消费查询结果及加载、错误状态。写入成功后更新相关缓存或将其标记为失效。收藏等乐观更新失败时回滚并向调用方传递错误。
 
-公告轮播位于反馈页，多条时每 5 秒切换，并提供上一条/下一条按钮；悬停、焦点位于卡片内、公告弹窗打开或页面不可见时暂停。单条不轮播。点击当前卡片打开该篇全文。`NoticeDialog` 使用 lg 尺寸，多条时左侧为可滚动公告侧栏，右侧独立滚动正文，切换后正文回到顶部。
+### 公告与外部内容
 
-顶栏站内信按钮左侧提供公告入口，游客也可使用；存在任意未读公告时显示红点，弹窗左侧的未读条目也显示红点。点击入口默认打开第一篇未读公告，没有未读则打开第一篇；反馈页卡片打开当前轮播的公告。
+公告按配置数组顺序展示，跳过空正文，区分空配置和解析失败。Markdown 禁用源 HTML 并过滤危险链接。
 
-notice store 将状态分为 `readKeys`（已读）和 `promptedKeys`（重要公告已弹窗），分别持久化。列表中存在未弹窗的重要公告时自动打开，默认选中第一篇未弹窗的重要公告。每次打开弹窗将全部重要公告记为已弹窗，但只将当前显示的一篇记为已读；点击侧栏再标记对应篇已读。未查看的重要公告可持续显示红点，但不会重复自动弹窗。弹窗打开期间同步最新列表时采用相同规则。排序、JSON 格式及未知字段变化不影响单篇内容指纹；已知元数据或正文变更视为新版本。Markdown 禁止源 HTML 并过滤危险链接。
-
-### 查询约定
-
-- 全局 `queryClient`：`staleTime 5min`、`retry 1`、`refetchOnWindowFocus: false`。
-- 各查询定制 `staleTime`（专辑 10min、歌词 30min、公告 1h 等），用 `computed` queryKey 与 `enabled` 控制。
-- 新接口流程：`api/` 对应业务文件加函数 → `queries.ts` 加 hook → 组件调用 hook。
-- 环境变量 → 常量：`apiBase`、`resourceBase`、`userApiBase`、`feedbackPageUrl`。
-
----
+公告按内容版本分别记录「已读」与「已提示」。打开弹窗将全部重要公告记为已提示，仅当前展示的公告记为已读。已知元数据或正文变更产生新版本，排序、序列化格式和未知字段不影响标识。
 
 ## 8. 播放器子系统
 
-分层：**store（player）+ 单例 AudioPlayer（声音引擎）+ 若干 UI 组件**。
+桌面、移动端和系统媒体控制共用 `player` store 的播放动作。store 管理队列与播放决策，单例 `AudioPlayer` 执行媒体操作并回传事件，界面根据状态渲染。
 
-### 8.1 声音引擎（`utils/player.ts`）
+- 队列模块计算切歌目标与索引，随机播放模块维护轮次和历史。Store 在定时任务允许切歌后推进播放状态。
+- 播放器偏好集中定义默认值、持久化字段和恢复规则。新增偏好时兼容旧记录，运行时任务和浏览器对象不写入存储。
+- 系统媒体控制通过 Media Session 适配层注册，关闭时解除绑定并清理元数据。浏览器不支持的操作不影响站内播放。
 
-- 封装单个 `HTMLAudioElement`（`crossOrigin: anonymous`）。
-- 可选 Web Audio 频谱：`AudioContext` + `AnalyserNode`（fftSize 256），供 `PlayerSpectrum`。
-- 自定义事件 `on/off/emit`（play/pause/ended/error/bufferupdate/loading 等）。
-- **多 URL 故障切换**：`loadSong(urls)`，当前 URL 出错自动尝试下一个。
-- 全局单例 `getAudioPlayer()`。
+### 8.1 音频链路
 
-### 8.2 媒体源与音质（`utils/player-utils.ts` + `constants`）
+- 全局复用一个 `HTMLAudioElement`。Web Audio 按音量平衡、音效、频谱分析、输出的顺序处理。关闭 AudioContext 时停用依赖功能，保留各自偏好，重新启用后恢复。
+- 音量平衡根据整曲响度与真实峰值计算固定增益，独立于用户音量。缺少测量值时使用单位增益。切歌重置补偿，同曲切换音质或媒体源沿用测量值。
+- 均衡器预设只管理频段与前级，其他增强选项独立。切换预设保留自定义草稿。暂停、跳转和切歌时清除混响尾音。
 
-- 音质：`9` 无损 / `5` 较高 320 / `1` 标准 128（`audioQualityOptions`）。
-- `selectMediaUrls` 优先目标音质，失败**降级再升级**回退；`selectMediaUrlsWithSource` 优先所选媒体源。
+### 8.2 媒体选择与恢复
 
-### 8.3 播放 Store（`store/player.ts`）
+优先使用选定媒体源和目标音质，自动模式根据延迟选择节点。目标音质不可用时先降级再尝试更高音质。当前地址失败后依次尝试备用地址，全部失败再切歌，连续失败时停止并提示。切换音质时恢复播放位置，切源重载时保留暂停状态。
 
-- 状态：持久化（playlist/currentIndex/playMode/volume/quality/歌词外观）+ 运行时（isPlaying/currentTime/duration/bufferedEnd/loading/歌词/isFullscreen/showPlaylist）。
-- 播放模式：`sequential`/`loop`/`single`/`shuffle`。
-- 随机播放使用 `utils/shuffle.ts` 按 `songId` 管理每轮随机顺序，一轮内自动选曲不重复，跨轮首曲避开上一轮末曲（单曲队列除外）。当前歌曲及手动跳过、尝试播放失败的歌曲均计为已轮到；暂停、seek、切换音质和重载当前歌曲不推进顺序。
-- `shuffleState` 随队列持久化，保存队列成员、剩余随机顺序、最近 200 条播放历史及游标；上一首返回实际历史，返回后下一首先恢复前进历史。主动点播其他歌曲截断前进历史，并从本轮剩余顺序中移除该歌曲。播放模式切换保留状态，期间选中的歌曲也计入进度。
-- 随机模式下播放列表按已播放、当前歌曲、前进历史和剩余随机顺序展示，每首歌曲仅显示一次；随播放进度与新一轮洗牌更新，当前歌曲后紧邻实际下一首。显示“当前为打乱后的播放队列”提示，隐藏保存歌单入口、拖动手柄并禁用排序；点击、删除仍映射到原队列索引，退出随机模式恢复原队列顺序及保存、排序操作。
-- 追加歌曲随机插入剩余顺序；删除歌曲同步移除剩余顺序与历史，删除当前歌曲时按随机顺序续播；拖动排序保留随机进度。替换/清空队列重置随机状态。刷新时校验持久化状态、清理失效 ID，旧版缺失状态自动初始化；桌面/移动端和系统媒体控制共用 Store 的切歌动作。
-- 动作：`playSong`（重置状态 → vue-query 缓存取媒体 → 选 URL → 播放）、`togglePlay`、`replacePlaylist`、`addToPlaylist`（去重）、`removeFrom`/`reorderPlaylist`、`switchQuality`（可播放后 seek 回位）、`reloadCurrentSong`（切源后重载）。
-- **错误恢复**：连续出错 ≥2 次判定服务不可用停止，否则自动切下一首并 toast。
-- **Media Session**：对接系统媒体控制，更新 `playbackState` 与 `setPositionState`。
+### 8.3 队列与随机播放
 
-### 8.4 歌词（`utils/lyric.ts` + `PlayerLyrics`）
+- 以 `songId` 标识歌曲。随机播放保留原队列，展示顺序与实际播放顺序一致，操作映射回原队列。歌单编辑不改变当前播放队列。
+- 每轮自动选曲不重复，多曲队列跨轮避免首尾重复。手动跳过和播放失败计入本轮，暂停、跳转和同曲重载不推进顺序。
+- 上一首按实际历史回退，下一首优先恢复前进历史，主动点播其他歌曲截断前进历史。增删歌曲同步维护随机进度，替换或清空队列时重置。恢复持久化队列时清理失效 ID。
 
-- LRC 解析 `[mm:ss.xx]`，`mergeLyrics` 合并原文与翻译（±0.01s 模糊匹配）；同一时间戳的多行按原顺序换行合并，共同高亮和跳转，带时间戳的空行仅作为歌词结束标记，不在列表中占位或触发滚动；无时间戳则纯文本展示。
-- 来源 `ncm`/`qq` 由 `selectLyricProvider` 按平台与偏好选择。
-- `PlayerLyrics`：逐行高亮、自动滚动（用户滚动暂停 3s）、点击 seek、可开关翻译、偏移与字号调节。
+### 8.4 歌词与定时播放
 
-### 8.5 播放器 UI（`components/player/`）
-
-`PlayerBar`（常驻播放条，移动端横滑切歌、上滑超过 80px 展开全屏）、`PlayerControl`/`PlayerControlMobile`、`PlayerPlayBtn`、`PlayerProgress`（进度/缓冲，支持拖拽）、`PlayerBarSongInfo`、`PlayerFullscreen`（全屏大屏 + 动态渐变背景 + 下滑收起）、`PlayerLyrics`、`PlayerSpectrum`、`PlayerPlaylist`（vuedraggable 排序/删除/清空）。
-
-移动端播放条的整个歌曲信息区域（封面、歌名、专辑／当前歌词及区域内空白）均可点击打开全屏播放器，支持键盘激活；滑动切歌期间禁用点击入口，右侧操作按钮独立。
-
-移动端全屏播放器（<768px）由 `PlayerFullscreenMobile` 承载：顶部歌曲与专辑信息、中部自适应大封面或完整歌词、底部进度与独立播放控制。全屏期间隐藏移动端 `PlayerBar` 并取消其 72px 占位；桌面保留原布局及常驻播放条。`PlayerControlMobile` 提供播放模式、定时、歌词/封面切换、队列和更多入口；音质、音量、翻译、频谱、封面设置和浏览器全屏收于更多菜单。首次使用默认封面视图，已有持久化选择继续生效。
-
-移动端队列统一从屏幕底部展开并保留安全区，非全屏时覆盖底部播放条，保留原队列操作。移动端可从面板顶部下拉关闭，阈值与全屏播放器一致（超过80px）；不足阈值或触摸取消时回弹，顶部按钮区域也支持下拉，轻触仍执行按钮操作；列表滚动与拖动排序各自处理。顶部使用 Pointer Events 和 `touch-action: none`，识别出纵向拖动后捕获指针，拖动过程中同步更新面板位移并禁用过渡，避免每帧重渲染队列；回弹途中重新按住时从当前可见位置继续拖动。桌面队列沿用右侧面板。移动端布局使用容器实测尺寸、安全区留白、矮屏压缩及横屏双列；空间不足时允许纵向滚动。移动端底部控制采用紧凑间距与较小图标，保留44px工具触摸区和52px主播放触摸区。移动端全屏播放器的顶部按钮行始终可下拉收起，包含两侧按钮。歌词视图保留顶部与进度区之间的固定空间，封面视图同样维持布局。沉浸时保留顶部按钮与上一曲／播放或暂停／下一曲。歌曲信息、可拖动进度条、时间和底部工具淡出并设为 `inert`，播放进度仅由屏幕底部的细线显示。菜单、队列和定时面板打开期间暂停自动隐藏。进度条移动端触摸区为 44px，支持键盘方向键（5秒）及 Home/End，默认共享样式不变。
-
-
-### 8.6 定时播放
-
-- 全屏播放器的定时按钮打开 `PlayerSleepTimer` 面板，桌面和移动端复用 `AppDialog` 弹窗并跟随应用亮暗主题；按钮使用 `AppButton`，模式切换使用 `SegmentSwitch` 的 `block` 模式（铺满父容器、选项等宽；默认关闭以保留其他页面的内容宽度布局）。提供时长滑块（5–120 分钟、步长 5、默认 30）和歌曲数量（1–50 首、默认 5），运行中可取消或重新设置；修改选项后点击“重新开始”才替换当前任务。
-- 时长从开启时持续倒计时，暂停和缓冲期间仍计时。可勾选“播放完最后一首歌曲”（默认关闭）：到时正在播放则等待当前歌曲结束，等待期间手动切歌立即暂停；到时已暂停或无歌曲则直接结束。
-- 歌曲模式计入自然结束和手动切歌，单曲循环每播完一次计一首。进度拖动、暂停恢复、音质和音源重载不计数；自动错误恢复不计数。达到目标时在下一次自动播放之前拦截并暂停。
-- `player` store 保存任务运行状态，并仅持久化 `sleepTimerPreferences`。`App.vue` 的全局时钟按截止时间校准，并在页面可见性变化、聚焦和恢复时立即检查；退出全屏后继续执行，刷新后取消任务并保留偏好。
-- 开启或取消任务不改变播放状态，任务完成保留队列。加载中的媒体请求和音源重试受暂停保护，避免任务完成后恢复播放。
-
----
+- 歌词解析与展示分离。按时间戳对齐原文与翻译，同一时间的多行保留原序并共同高亮。带时间戳的空行仅标记结束，无时间戳时展示纯文本。用户手动滚动时暂缓自动跟随。
+- 定时任务只持久化偏好。时长模式按截止时间校准，暂停和缓冲期间继续计时，页面恢复时重新检查。按歌曲计数时只计自然结束和手动切歌，排除同曲重载与错误恢复。
+- 任务完成时保留队列，阻止自动续播、未完成的媒体加载或重试重新启动播放。
 
 ## 9. 全局 UI / 布局
 
-```
-BackgroundLayer（固定模糊背景，双图层 500ms 交叉淡入，上方统一白色半透明叠层）
-Header（透明固定顶栏；全屏播放时隐藏）
-DesktopSidebar（≥1280px 挂载，固定宽 240px，独立滚动；全屏播放时由播放器覆盖并禁用交互，动画期间保留底层画面）
-└─ 主内容区（透明，固定于顶栏与播放条之间，使用 OverlayScrollbars 独立滚动；px-4→md:px-16→xl:px-8；桌面左侧让位 240px；pt-6 pb-7）
-   └─ <router-view> + Transition「page-fade」(0.3s out-in)
-PlayerPlaylist / PlayerBar / PlayerFullscreen（全局常驻，不随路由销毁）
-Toaster（全局提示）
-```
+`App.vue` 承载背景、导航、路由内容、播放器与全局提示。主内容区和桌面侧栏独立滚动，为固定导航和播放条留出空间。页面通过 store 更新背景。
 
-- 背景 `backgroundUrl` 由各页面 `onMounted` 经 `store.setBackground(...)` 设置（如专辑封面 128px）。
-- Header 左侧返回/主页/设置，右侧搜索（`Ctrl/Cmd+K`）、通知、用户信息。
-- 桌面 Header 随内容右移，隐藏主页和设置按钮；侧栏提供发现、我的音乐、创建和收藏歌单，底部固定设置与反馈。游戏分类继续由首页提供。底部播放器维持全宽，侧栏下缘避让其 72px 高度；首页内容不变。
-- 个人歌单查询以用户 ID 区分缓存，仅登录后启用；歌单创建、编辑、删除和收藏成功后使对应查询失效。侧栏复用现有查询及新建弹窗；歌单页标签通过 Vue Router query 同步，以支持侧栏跳转与前进后退。
+背景、频谱与设置预览共享封面取色结果。颜色量化只负责提取主色，展示层按用途生成渐变与强调色，取色失败时使用默认配色。
 
----
+移动端优先适配安全区、矮屏和横屏。全屏播放器覆盖期间禁用底层交互，隐藏的控件不得获取焦点。沉浸模式切换应保持歌词位置和滚动连续。
 
 ## 10. 通用组件规范（`components/common/`）
 
-| 组件 | 说明 |
+优先复用通用组件，具体视觉规则见[控件与组件样式规范](./visual-style-spec.md#10-控件与组件样式规范)。
+
+| 场景 | 组件与约束 |
 | --- | --- |
-| `Dropdown` | 下拉菜单：`alignment`/`position`（up/down/**auto** 翻转）/`dark`；点击外部关闭、`disabled` 项 |
-| `AppSelect` | 自绘单选：`modelValue` 与 `options`，36px 高度，亮暗主题、选中标记、禁用项；菜单 Teleport 至 body 并自适应翻转。支持方向键、Home/End、Enter/Space、Escape、Tab 和文字定位；使用 combobox/listbox 语义 |
-| `Tooltip` | `placement`/`align`/`theme`；支持 touch 切换 |
-| `AppDialog` | 模态（`Teleport to body`）：`size` sm/md/lg/xl，最大宽度分别为 384/448/512/800px，默认 sm；公告使用 xl。`closeOnClickOverlay` 默认 true，含表单或输入控件的对话框必须设为 false；关闭按钮与 `Esc` 仍可关闭，支持 title/footer 插槽 |
-| `SegmentSwitch` | 单选分段切换；底色 `bg-black/5 dark:bg-white/5`，保留暗色描边及激活项 `bg-blue-500/90`；`block` 铺满父容器并等分选项，默认按内容宽度显示 |
-| `LazyImg` / `CoverImage` | 懒加载淡入图 / 方形封面（`pt-[100%]`） |
-| `PageHeader` | 标题 + 副标题 + `extra` 插槽 |
-| `AsyncFade` | 异步内容淡入容器 |
-
-> 基础按钮使用 `components/common/AppButton.vue` 统一变体、尺寸、焦点和禁用态；筛选/分段、开关、列表行和播放器沉浸控制等特殊控件保留专用实现。输入框仍按页面内联规范维护。
-
-互斥模式与内容标签统一复用 `SegmentSwitch`，包括随机播放生成模式、定时播放模式、搜索类型、热榜周期、歌单列表，以及专辑/歌曲/歌单/游戏详情的移动端内容切换。保留原有状态、条件选项、评论数量和响应式显示；多选筛选、媒体源卡片、列表行及专用播放器控件按各自交互维护。
-
-移动端可编辑歌单提供“调整顺序”模式，复用 `SongList`：隐藏时长、显示右侧拖拽手柄，支持边缘自动滚动。排序保存在本地草稿，保存时统一提交，取消恢复原序；有未保存更改时离开页面提示保存或放弃，保存失败保留草稿。桌面端继续使用行内拖拽自动保存，歌单排序不修改当前播放队列。
-
-随机播放提供 0–120 秒的最短时长滑块，步长 10，默认 0（无限制），设置通过 `randomPlaylistMinDuration` 本地持久化。两种生成模式均传递 `/random-playlist` 的 `minDuration` 参数，后端在随机抽样前排除小于阈值的歌曲，等于阈值的歌曲保留。
-
-随机播放的歌曲数量使用 10–200 首滑块，步长 5，默认 20；实时显示所选数量并沿用 `randomPlaylistLimit` 的本地持久化。两种生成模式均通过 `/random-playlist` 的 `limit` 参数请求数量，后端上限同为 200；候选歌曲不足时返回实际可用数量。
-
----
+| 基础操作 | `AppButton` 统一变体、焦点和禁用态。列表行、开关及播放器专用控制保留各自语义 |
+| 单选与切换 | `AppSelect` 使用 combobox/listbox 语义，支持键盘导航。互斥模式和内容标签用 `SegmentSwitch` |
+| 菜单与提示 | `Dropdown` 处理边界翻转和外部关闭，`Tooltip` 兼顾触摸操作 |
+| 模态对话框 | 使用 `AppDialog`。含表单或输入控件时必须设置 `:close-on-click-overlay="false"`，保留关闭按钮与 Esc |
+| 图片与页面结构 | 使用 `LazyImg`、`CoverImage`、`PageHeader` 和 `AsyncFade` 统一加载与展示 |
 
 ## 11. 交互与可用性
 
-- **快捷键**：`Space` 播放/暂停（输入框内不响应）、`↑/↓` 音量、`Ctrl/Cmd+K` 搜索、弹层 `Esc` 关闭。
-- **响应式**：移动优先，断点 `sm/md/lg/xl`；移动端播放条左右滑动切歌、全屏下滑关闭。
-- **反馈**：所有异步有 loading 态（`LucideLoader2 animate-spin` + 文案）；成功/失败用 vue-sonner toast；收藏/歌单乐观更新。
-- **404**：API 404 → `NotFoundError` → 重定向 `/404`，经 `errorMessage` 查询参数展示。
-
----
+- 界面只保留帮助用户理解、判断或操作的文案。异步操作提供加载与失败反馈，操作结果可用 vue-sonner 提示。保存失败时保留可重试的草稿。
+- 全局快捷键避免干扰文本输入和控件自身的键盘操作。支持空格播放或暂停、上下键调节音量、`Ctrl/Cmd+K` 搜索和 `Esc` 关闭弹层。
+- 区分点击、滑动、滚动和拖动排序，手势结束后避免误触。播放入口与进度控制支持键盘操作，菜单和面板打开期间暂停自动隐藏。
 
 ## 12. 认证与用户体系
 
-基于 better-auth：`createAuthClient({ baseURL: userApiBase })` + `useSession()`。`AuthDialog` 处理登录/注册；需登录操作走 `auth.requireLogin()` 守卫。登录态变化时 `App.vue` 拉取/清空收藏。`user/` 组件负责用户信息、头像与通知中心（`NotificationBell`/`Dialog`/`Panel`，未读数、已读/删除、批量已读）。
-
----
+以 better-auth 会话为登录状态来源，需登录的操作统一经过 `auth.requireLogin()`。个人数据查询在登录后启用，按用户 ID 隔离缓存。切换账号或退出时同步更新或清空用户相关状态，防止旧请求及其回滚操作覆盖新会话的数据。
 
 ## 13. 工程化与构建
 
-- **浏览器兼容**：Chromium 内核最低支持 Chrome / Edge 109；其他构建目标保持 Firefox 114、Safari / iOS 16.4。Vite 的 JS、CSS 和独立图片缓存 Worker 均显式设置目标。UnoCSS 通过 `plugins/unoBrowserCompat.ts` 为 OKLCH 调色板、主题透明背景和 Oklab 渐变生成 `@supports` 兼容分支；现代浏览器保留原有颜色与插值方式，旧内核使用 RGB 及普通渐变。主题透明背景同时维护 `--theme-surface-rgb` / `--theme-overlay-rgb` 通道变量。禁止换行使用 `whitespace-nowrap`；新增运行时 API 仍需检查目标浏览器支持情况，构建转换不会自动补齐 API。兼容验证使用真实 Chromium 109 的生产构建，并对照现代浏览器检查亮暗主题、悬浮提示、主按钮、筛选条与遮罩；不能用修改 UA 代替旧内核测试。
+### 浏览器兼容
 
-- **图片缓存**：入口注册 `/image-cache-sw.js`，由 `plugins/imageCacheWorker.ts` 将 `service-worker/image-cache-sw.js` 及 Workbox 依赖独立打包（开发环境也提供相同脚本），不依赖外部脚本 CDN，不预缓存页面或接管导航。使用 Workbox 路由及 `CacheFirst` 策略，缓存 `VITE_RESOURCE_BASE` 下 `/cover/ncm/`、`/cover/qq/` 的专辑封面（所有现有尺寸），以及 `https://icdn.amarea.cn/gi-assets/img/` 目录下请求过的所有文件（含子目录，不限制扩展名或 Content-Type）。沿用 `hoyomix-images-v1`，两类资源共用 Cache Storage。容量插件负责后台写入，数据总上限为 100 × 1024 × 1024 字节，超过时按写入顺序淘汰旧资源；不缓存失败响应、空文件或单个超过上限的文件。大小索引在每次 Worker 启动后首次写入或统计时分批扫描一次，此后增量维护；只有写入、统计和清理进入串行队列，图片读取不等待该队列。跨域请求使用 CORS 读取实际数据大小，无法读取时回退到原始请求并跳过缓存；缓存访问失败也回退到原始请求。
-- **缓存管理**：`utils/image-cache.ts` 通过 MessageChannel 与 Service Worker 通信；`composables/useImageCache.ts` 在每次打开设置页时读取一次用量，不定时刷新。设置的「缓存」区块展示图片数据大小、数量，支持手动刷新和清理；清理使此前未完成的下载失效，避免清理后旧请求重新写入。仅清理本站图片缓存，浏览器存储元数据及 HTTP 缓存不计入用量。不支持 Service Worker 的环境显示提示；生产环境需 HTTPS，开发用 localhost。
+- JS、CSS 和独立图片缓存 Worker 的目标保持一致，最低支持 Chrome / Edge 109、Firefox 114、Safari / iOS 16.4。新增 CSS 和运行时 API 前检查支持范围，无法转换的能力需提供兼容写法或能力检测。
+- `plugins/unoBrowserCompat.ts` 为 OKLCH 颜色、主题透明背景和 Oklab 渐变生成兼容分支。维护主题时同步更新 RGB 通道变量，保留现代浏览器的颜色与插值效果。禁止换行使用 `whitespace-nowrap`。
+- 兼容性验收使用真实 Chromium 109 运行生产构建，对照现代浏览器检查亮暗主题、提示、按钮、筛选条与遮罩。修改 UA 不能替代旧内核验证。
 
-- **Vite**：别名 `@ → src`；代码分割为 `echarts-core`（echarts/zrender/tslib，优先级 50）、`core`（Vue/router/Pinia，优先级 30）、`vendor`（其余非图表依赖，优先级 20）和 `pages`（views，优先级 10）。统计页保留动态导入图表入口，图表引擎与 Vue 适配层按需加载。引擎不依赖通用 vendor，业务依赖更新不会连带改变其 hash；图表引用范围、图表依赖及构建工具版本仍会影响产物。
-- **插件**：`vue()`、`UnoCSS()`（`uno.config.ts` 配置 `presetWind3`，通过 `uno-theme.ts` 和兼容规则保留原有视觉取值）、`AutoImport`（vue/vue-router/pinia）、`Components`（自动解析组件 + 透传 `Lucide*`/`OverlayScrollbarsComponent`）、`buildInfo()`（注入 `__BUILD_TIME__`）、`injectHead()`（构建时注入 base64 到 `<head>`）。
-- **约定**：`ref`/`computed`/`watch`/`useRoute`/`storeToRefs` 等由 auto-import 自动引入，无需手写 import；`auto-imports.d.ts`/`components.d.ts` 勿手改。
-- **脚本**：`dev`/`build`（`vue-tsc -b && vite build`）/`preview`/`lint`/`lintf`；包管理器 **pnpm**。
+### 构建与资源缓存
 
----
+- Vite 将框架、图表引擎、其他依赖与页面分包。统计页按需加载图表引擎和 Vue 适配层，避免引入首屏依赖。
+- 图片 Service Worker 独立打包，不依赖外部脚本 CDN，不预缓存页面或接管导航。生产环境使用 HTTPS，开发使用 localhost。
+- 仅对指定封面和游戏图片资源使用 CacheFirst，共享 100 MiB 数据上限，超限按写入顺序淘汰。失败、空文件、超限或无法读取大小的响应不缓存，缓存不可用时回退到原始请求。
+- 用量统计和清理仅限本站图片缓存。清理时使在途下载失效，避免旧请求重新写入。
 
 ## 14. 一致性约定（开发注意）
 
-1. 新查询一律进 `composables/queries.ts`；纯函数放 `utils/`。
-2. 全局共享的查询结果用 `watch(..., { immediate: true })` 反填 Pinia。
-3. 样式优先 UnoCSS 工具类；定制滚动条/过渡放 `assets/style.css`。
-4. 图标用 `Lucide*`，品牌图标放 `components/icon`。
-5. 所有交互反馈经 toast；所有异步有 loading 态。
-6. 播放/歌词 UI 挂在 `App.vue` 全局层，路由切换不影响播放器。
-7. 遵循 @antfu/eslint-config（提交前跑 `pnpm lintf`），类型导入用 `import type`。
+- 使用 pnpm。因后端 CORS 校验，开发时通过 localhost 访问 `pnpm dev`。提交前运行 `pnpm lintf`，使用 `pnpm lint` 检查规范，`pnpm build` 执行类型检查与生产构建。
+- 遵循 @antfu/eslint-config，使用单引号、两空格缩进、无分号和 `import type`。路径别名 `@` 指向 `src/`。
+- Vue、Vue Router、Pinia 常用 API 及组件自动导入。勿手改 `src/auto-imports.d.ts` 和 `src/components.d.ts`。
+- 样式优先使用 UnoCSS 工具类，共用滚动条和过渡放在 `assets/style.css`。通用图标使用 `Lucide*`，品牌图标放在 `components/icon/`。

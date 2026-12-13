@@ -1,11 +1,19 @@
 import type { AlbumInfo, PlaylistSongItem, SongListItemInfo, SongMediaResponse } from '@/types/core'
-import type { AudioQuality, PlaylistItem, SongMediaItem } from '@/types/player'
+import type { AudioQuality, SongMediaItem } from '@/types/player'
 import { audioQualityOptions, getQualityKey } from '@/constants'
-import { getCoverUrl } from './misc'
+
+// 标准音质使用 Ogg Opus，旧内核可能只支持其他容器中的 Opus。
+let supportsOggOpus: boolean | undefined
+export function canPlayQuality(quality: number): boolean {
+  if (quality !== 1)
+    return true
+  supportsOggOpus ??= !!document.createElement('audio').canPlayType('audio/ogg; codecs="opus"')
+  return supportsOggOpus
+}
 
 // 将服务端返回的媒体信息映射为播放器内部结构
 export function parseSongMediaResponse(response: SongMediaResponse): SongMediaItem[] {
-  return response.medias.map(item => ({
+  return response.medias.filter(item => canPlayQuality(item.quality)).map(item => ({
     sourceName: item.sourceName,
     region: item.region,
     quality: item.quality as AudioQuality,
@@ -14,7 +22,7 @@ export function parseSongMediaResponse(response: SongMediaResponse): SongMediaIt
 }
 
 // 根据目标音质选择 URL 列表，优先降级、其次升级
-export function selectMediaUrls(items: SongMediaItem[], quality: AudioQuality): string[] {
+function selectMediaUrls(items: SongMediaItem[], quality: AudioQuality): string[] {
   const targetKey = getQualityKey(quality)
   const matched = items.filter(i => getQualityKey(i.quality) === targetKey).map(i => i.url)
   if (matched.length > 0)
@@ -83,67 +91,4 @@ export function buildPlaylistItem(song: SongListItemInfo, album: AlbumInfo): Pla
 
 export function buildPlaylistFromAlbum(album: AlbumInfo): PlaylistSongItem[] {
   return album.songs.map(song => buildPlaylistItem(song, album))
-}
-
-// ============ Media Session API ============
-
-const MEDIA_SESSION_ARTWORK_SIZES = ['96px', '128px', '256px', '512px'] as const
-
-export function updateMediaSession(song: PlaylistItem) {
-  if (!('mediaSession' in navigator))
-    return
-
-  const artwork: MediaImage[] = song.albumCoverUrl
-    ? [{ src: song.albumCoverUrl }]
-    : MEDIA_SESSION_ARTWORK_SIZES
-        .map(size => ({ src: getCoverUrl(song.albumPlatforms, size, song.albumCoverUrl), sizes: `${size.replace('px', '')}x${size.replace('px', '')}`, type: 'image/jpeg' }))
-        .filter(a => a.src !== '')
-
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title: song.songName,
-    artist: 'HOYO-MiX',
-    album: song.albumName,
-    artwork: artwork.length > 0 ? artwork : undefined,
-  })
-}
-
-export function clearMediaSession() {
-  if (!('mediaSession' in navigator))
-    return
-  navigator.mediaSession.metadata = null
-  navigator.mediaSession.playbackState = 'none'
-  try {
-    navigator.mediaSession.setPositionState()
-  }
-  catch {}
-}
-
-export function setupMediaSessionHandlers(callbacks: {
-  play: () => void
-  pause: () => void
-  playNext: () => void
-  playPrev: () => void
-  seek: (time: number) => void
-} | null) {
-  if (!('mediaSession' in navigator))
-    return
-
-  const handlers: Partial<Record<MediaSessionAction, MediaSessionActionHandler | null>> = {
-    play: callbacks?.play ?? null,
-    pause: callbacks?.pause ?? null,
-    nexttrack: callbacks?.playNext ?? null,
-    previoustrack: callbacks?.playPrev ?? null,
-    seekto: callbacks
-      ? (action) => {
-          if (action.seekTime != null)
-            callbacks.seek(action.seekTime)
-        }
-      : null,
-  }
-  for (const [action, handler] of Object.entries(handlers)) {
-    try {
-      navigator.mediaSession.setActionHandler(action as MediaSessionAction, handler)
-    }
-    catch {} // 部分浏览器不支持所有操作。
-  }
 }

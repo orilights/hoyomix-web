@@ -72,7 +72,6 @@ onUnmounted(() => unregister?.())
   color: var(--word-lit);
   opacity: 0.4;
   transition: opacity 300ms ease-out;
-  font-weight: 500;
 }
 .word-background > .word-line {
   --word-lit: rgb(255 255 255 / 70%);

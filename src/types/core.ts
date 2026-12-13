@@ -36,7 +36,7 @@ export interface SongMapInfo {
   note?: string | null
 }
 
-export interface MapSongItem extends PlaylistSongItem {
+interface MapSongItem extends PlaylistSongItem {
   matchedRegions: { id: number, path: string[], note: string | null }[]
 }
 
@@ -97,7 +97,12 @@ export type EditRequestResponse
   = | { directApproved: true, requestId: number, contributionId: number }
     | { directApproved?: undefined, id: number, status: string }
 
-export interface ArtistInfo {
+export interface ArtistProfile {
+  displayAlias: string[]
+  description: string
+}
+
+export interface ArtistInfo extends ArtistProfile {
   id: number
   name: string
   alias: string[]
@@ -206,11 +211,17 @@ export interface SongMediaItemResponse {
   url: string
 }
 
+export interface SongLoudness {
+  integratedLufs: number
+  truePeakDb: number
+}
+
 export interface SongMediaResponse {
+  loudness?: SongLoudness | null
   medias: SongMediaItemResponse[]
 }
 
-export type PlaylistReviewStatus = 'none' | 'pending' | 'approved' | 'rejected'
+type PlaylistReviewStatus = 'none' | 'pending' | 'approved' | 'rejected'
 
 export interface PlaylistReview {
   id: number

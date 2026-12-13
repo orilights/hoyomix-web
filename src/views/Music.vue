@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import type { SongListItemInfo } from '@/types/core'
-import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import SongQueueAddDialog from '@/components/SongQueueAddDialog.vue'
 import { useAlbumInfoQuery, useCommentThreadsQuery, usePlaylistDetailQuery, useSongInfoQuery } from '@/composables/queries'
 import { usePageSeo } from '@/composables/usePageSeo'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
+import { useSongDetailNavigation } from '@/composables/useSongDetailNavigation'
 import { asyncFadeHeightKey } from '@/constants/async-fade'
 import { vPageEnter } from '@/directives/page-enter'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { buildPlaylistItem, formatDuration, getCoverUrl, getProductCode, getProductIconUrl, selectLyricProvider } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+import { selectLyricProvider } from '@/utils/lyric'
+import { buildPlaylistItem } from '@/utils/player-utils'
+import { getCoverUrl, getProductCode, getProductIconUrl } from '@/utils/resources'
+import { formatDuration } from '@/utils/time'
 
 provide(asyncFadeHeightKey, true)
 
@@ -22,7 +25,7 @@ const router = useRouter()
 const store = useMainStore()
 const player = usePlayerStore()
 const auth = useAuthStore()
-const queryClient = useQueryClient()
+const editDialogs = useTemplateRef('editDialogs')
 const queueAddDialog = useTemplateRef<InstanceType<typeof SongQueueAddDialog>>('queueAddDialog')
 
 const { lyricsSource } = storeToRefs(player)
@@ -138,58 +141,7 @@ function handleAddToQueue() {
     queueAddDialog.value?.add(currentPlaylistSong.value ?? buildPlaylistItem(musicInfo.value, albumInfo.value))
 }
 
-function findCurrentSongIndex() {
-  if (isPlaylistContext.value && playlistDetail.value) {
-    return playlistDetail.value.songs.findIndex(song => song.songId === musicId.value)
-  }
-  return albumInfo.value?.songs.findIndex(song => song.id === musicId.value) ?? -1
-}
-
-function goPrevMusic() {
-  const index = findCurrentSongIndex()
-  if (isPlaylistContext.value && playlistDetail.value) {
-    if (index > 0) {
-      router.push({ name: 'PlaylistMusicInfo', params: { playlistId: detailPlaylistId.value, musicId: playlistDetail.value.songs[index - 1].songId } })
-    }
-    return
-  }
-  if (index > 0) {
-    router.push({ name: 'MusicInfo', params: { albumId: albumId.value, musicId: albumInfo.value!.songs[index - 1].id } })
-  }
-}
-
-function goNextMusic() {
-  const index = findCurrentSongIndex()
-  if (isPlaylistContext.value && playlistDetail.value) {
-    if (index >= 0 && index < playlistDetail.value.songs.length - 1) {
-      router.push({ name: 'PlaylistMusicInfo', params: { playlistId: detailPlaylistId.value, musicId: playlistDetail.value.songs[index + 1].songId } })
-    }
-    return
-  }
-  if (index < albumInfo.value!.songs.length - 1) {
-    router.push({ name: 'MusicInfo', params: { albumId: albumId.value, musicId: albumInfo.value!.songs[index + 1].id } })
-  }
-}
-
-const hasPrev = computed(() => {
-  if (isPlaylistContext.value && playlistDetail.value)
-    return playlistDetail.value.songs.findIndex(song => song.songId === musicId.value) > 0
-  if (albumInfo.value)
-    return albumInfo.value.songs.findIndex(song => song.id === musicId.value) > 0
-  return true
-})
-
-const hasNext = computed(() => {
-  if (isPlaylistContext.value && playlistDetail.value) {
-    const index = playlistDetail.value.songs.findIndex(song => song.songId === musicId.value)
-    return index >= 0 && index < playlistDetail.value.songs.length - 1
-  }
-  if (albumInfo.value) {
-    const index = albumInfo.value.songs.findIndex(song => song.id === musicId.value)
-    return index >= 0 && index < albumInfo.value.songs.length - 1
-  }
-  return true
-})
+const { hasPrev, hasNext, goPrevMusic, goNextMusic } = useSongDetailNavigation(musicId, albumInfo, playlistDetail, detailPlaylistId)
 
 const musicCoverUrl = computed(() =>
   albumInfo.value ? getCoverUrl(albumInfo.value.platforms, '512px', albumInfo.value.coverUrl) : '',
@@ -259,83 +211,7 @@ function addSongToUserPlaylist() {
 }
 
 const productCode = computed(() => getProductCode(albumInfo.value?.productName ?? ''))
-
-const showEditRegionDialog = ref(false)
-const showEditVideoDialog = ref(false)
-const showEditInfoDialog = ref(false)
-const showEditCreditsDialog = ref(false)
-const showEditSongTagsDialog = ref(false)
-const showMyRequestsDialog = ref(false)
-const requestPage = ref(1)
-const { pendingRequest } = usePendingSongEditRequest(musicId)
-const requestParams = computed(() => ({ resourceType: 'song' as const, resourceId: musicId.value, page: requestPage.value, limit: 10 }))
-function openMyRequests() {
-  if (!auth.requireLogin())
-    return
-  requestPage.value = 1
-  showMyRequestsDialog.value = true
-}
-watch(() => [musicId.value, auth.user?.id], () => {
-  showMyRequestsDialog.value = false
-  showEditInfoDialog.value = false
-  showEditCreditsDialog.value = false
-  showEditSongTagsDialog.value = false
-  showEditRegionDialog.value = false
-  showEditVideoDialog.value = false
-  requestPage.value = 1
-}, { flush: 'sync' })
-
-function openEditInfo() {
-  if (!auth.requireLogin())
-    return
-  if (isSongLoading.value || isSongError.value || songInfo.value?.id !== musicId.value) {
-    toast.error(t('Music.song_details_are_still_loading_please_try_again_shortly'))
-    return
-  }
-  showEditInfoDialog.value = true
-}
-
-function openEditRegion() {
-  if (!auth.requireLogin())
-    return
-  showEditRegionDialog.value = true
-}
-
-function openEditSongTags() {
-  if (!auth.requireLogin())
-    return
-  if (isSongLoading.value || isSongError.value || songInfo.value?.id !== musicId.value) {
-    toast.error(t('Music.song_details_are_still_loading_please_try_again_shortly'))
-    return
-  }
-  showEditSongTagsDialog.value = true
-}
-
-function openEditCredits() {
-  if (!auth.requireLogin())
-    return
-  showEditCreditsDialog.value = true
-}
-
-function openEditVideo() {
-  if (!auth.requireLogin())
-    return
-  showEditVideoDialog.value = true
-}
-
-function refreshSongInfo() {
-  for (const key of ['songTags', 'songTag', 'songTagSongs', 'searchPage', 'search'])
-    queryClient.invalidateQueries({ queryKey: [key] })
-  queryClient.invalidateQueries({ queryKey: ['creditInfo'] })
-  queryClient.invalidateQueries({ queryKey: ['artistInfo'] })
-  queryClient.invalidateQueries({ queryKey: ['editRequests'] })
-  queryClient.invalidateQueries({ queryKey: ['editRequestDetail'] })
-  queryClient.invalidateQueries({ queryKey: ['songInfo', musicId.value] })
-  queryClient.invalidateQueries({ queryKey: ['albumInfo', albumId.value] })
-  if (isPlaylistContext.value)
-    queryClient.invalidateQueries({ queryKey: ['playlistDetail', detailPlaylistId.value] })
-  queryClient.invalidateQueries({ queryKey: ['contributions', 'song', musicId.value] })
-}
+const { pendingRequest } = usePendingEditRequest('song', musicId)
 </script>
 
 <template>
@@ -392,12 +268,12 @@ function refreshSongInfo() {
             @prev="goPrevMusic"
             @next="goNextMusic"
             @add-to-playlist="addSongToUserPlaylist"
-            @my-requests="openMyRequests"
-            @edit-info="openEditInfo"
-            @edit-credits="openEditCredits"
-            @edit-song-tags="openEditSongTags"
-            @edit-region="openEditRegion"
-            @edit-video="openEditVideo"
+            @my-requests="editDialogs?.open('requests')"
+            @edit-info="editDialogs?.open('info')"
+            @edit-credits="editDialogs?.open('credits')"
+            @edit-song-tags="editDialogs?.open('tags')"
+            @edit-region="editDialogs?.open('region')"
+            @edit-video="editDialogs?.open('video')"
             @show-comments="scrollToComments"
           />
         </div>
@@ -526,46 +402,15 @@ function refreshSongInfo() {
         mode="add"
       />
 
-      <AppDialog v-model="showMyRequestsDialog" :title="t('MusicActions.my_requests')" size="md">
-        <div class="p-4 sm:p-6 max-h-[65vh] overflow-y-auto overscroll-contain">
-          <EditRequestList v-if="showMyRequestsDialog" :params="requestParams" @page="requestPage = $event" />
-        </div>
-      </AppDialog>
-
-      <SongInfoEditDialog
-        v-model="showEditInfoDialog"
-        :song-id="musicId"
-        :name="musicInfo?.name ?? ''"
-        :description="musicInfo?.description ?? ''"
-        :description-full="!isSongLoading && !isSongError && songInfo?.id === musicId ? songInfo.descriptionFull : undefined"
-        @success="refreshSongInfo"
-      />
-
-      <SongRegionEditDialog
-        v-model="showEditRegionDialog"
-        :song-id="musicId"
-        :game="productCode"
-        :maps="songInfo?.maps ?? []"
-        @success="refreshSongInfo"
-      />
-
-      <SongCreditsEditDialog
-        v-model="showEditCreditsDialog"
-        :song-id="musicId"
-        @success="refreshSongInfo"
-      />
-      <SongTagEditDialog
-        v-model="showEditSongTagsDialog"
-        :song-id="musicId"
-        :song-tags="songInfo?.songTags ?? []"
-        @success="refreshSongInfo"
-      />
-
-      <SongVideoEditDialog
-        v-model="showEditVideoDialog"
-        :song-id="musicId"
-        :tags="songInfo?.tags ?? []"
-        @success="refreshSongInfo"
+      <SongEditDialogs
+        ref="editDialogs"
+        :music-id="musicId"
+        :music-info="musicInfo"
+        :song-info="songInfo"
+        :product-code="productCode"
+        :album-id="albumInfo.id"
+        :playlist-id="detailPlaylistId"
+        :details-ready="!isSongLoading && !isSongError && songInfo?.id === musicId"
       />
     </div>
   </AsyncFade>

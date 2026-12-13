@@ -4,7 +4,7 @@ import { i18n } from '@/i18n'
 import { browserLocale, isLanguagePreference } from '@/i18n/locale'
 
 // Restricted storage environments must still allow switching for this session.
-export const languageStorage = {
+const languageStorage = {
   getItem(key: string) {
     try {
       return localStorage.getItem(key)

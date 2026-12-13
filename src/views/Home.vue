@@ -4,8 +4,8 @@ import { getAppDescription } from '@/constants'
 import { vPageEnter } from '@/directives/page-enter'
 import { formatNumber, t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { formatDuration, getCoverUrl, getProductIconUrl } from '@/utils'
-import { getPublishDate } from '@/utils/time'
+import { getCoverUrl, getProductIconUrl } from '@/utils/resources'
+import { formatDuration, getPublishDate } from '@/utils/time'
 
 const store = useMainStore()
 const { albumList, productList } = storeToRefs(store)
@@ -33,32 +33,6 @@ const totalSongs = computed(() =>
 const totalDuration = computed(() =>
   albumList.value.reduce((acc, a) => acc + Number(a.totalDuration), 0),
 )
-
-const products = computed(() => {
-  const countMap = new Map<string, {
-    albumCount: number
-    songCount: number
-  }>()
-  for (const a of albumList.value) {
-    const existing = countMap.get(a.productName)
-    if (existing) {
-      existing.albumCount++
-      existing.songCount += a.songCount
-    }
-    else {
-      countMap.set(a.productName, { albumCount: 1, songCount: a.songCount })
-    }
-  }
-  return productList.value
-    .map(product => ({
-      productName: product.name,
-      name: product.name,
-      songCount: countMap.get(product.name),
-    }))
-    .sort((a, b) => (b.songCount?.songCount ?? 0) - (a.songCount?.songCount ?? 0))
-})
-
-const totalProducts = computed(() => products.value.length)
 
 function handleWheel(event: WheelEvent) {
   const scrollbar = playlistScrollContainer.value?.getElement()
@@ -124,6 +98,23 @@ onMounted(() => {
 
     <div v-page-enter="120" class="home-enter-block mt-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3">
       <RouterLink
+        :to="{ name: 'Songs' }"
+        class="flex items-center gap-2 md:gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
+      >
+        <div class="px-2 md:px-3">
+          <LucideLibrary class="size-5 md:size-6 text-gray-900 dark:text-gray-100" />
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-semibold text-gray-900 dark:text-gray-100">
+            {{ t('SongFilter.title') }}
+          </div>
+          <div class="hidden md:block text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            {{ t('SongFilter.description') }}
+          </div>
+        </div>
+        <LucideChevronRight class="size-5 text-gray-400 shrink-0" />
+      </RouterLink>
+      <RouterLink
         :to="{ name: 'Playlists' }"
         class="flex items-center gap-2 md:gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
       >
@@ -136,6 +127,23 @@ onMounted(() => {
           </div>
           <div class="hidden md:block text-sm text-gray-500 dark:text-gray-400 mt-0.5">
             {{ t('Home.discover_and_manage_playlists') }}
+          </div>
+        </div>
+        <LucideChevronRight class="size-5 text-gray-400 shrink-0" />
+      </RouterLink>
+      <RouterLink
+        :to="{ name: 'Ranking' }"
+        class="flex items-center gap-2 md:gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
+      >
+        <div class="px-2 md:px-3">
+          <LucideTrendingUp class="size-5 md:size-6 text-gray-900 dark:text-gray-100" />
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-semibold text-gray-900 dark:text-gray-100">
+            {{ t('DesktopSidebar.charts') }}
+          </div>
+          <div class="hidden md:block text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            {{ t('Home.see_what_everyone_is_listening_to') }}
           </div>
         </div>
         <LucideChevronRight class="size-5 text-gray-400 shrink-0" />
@@ -209,23 +217,6 @@ onMounted(() => {
         <LucideChevronRight class="size-5 text-gray-400 shrink-0" />
       </RouterLink>
       <RouterLink
-        :to="{ name: 'Ranking' }"
-        class="flex items-center gap-2 md:gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
-      >
-        <div class="px-2 md:px-3">
-          <LucideTrendingUp class="size-5 md:size-6 text-gray-900 dark:text-gray-100" />
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="font-semibold text-gray-900 dark:text-gray-100">
-            {{ t('DesktopSidebar.charts') }}
-          </div>
-          <div class="hidden md:block text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            {{ t('Home.see_what_everyone_is_listening_to') }}
-          </div>
-        </div>
-        <LucideChevronRight class="size-5 text-gray-400 shrink-0" />
-      </RouterLink>
-      <RouterLink
         :to="{ name: 'ContributionRanking' }"
         class="flex items-center gap-2 md:gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
       >
@@ -269,18 +260,18 @@ onMounted(() => {
       </div>
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-3">
         <RouterLink
-          v-for="product in products"
-          :key="product.productName"
-          :to="{ name: 'ProductInfo', params: { name: product.productName } }"
+          v-for="product in productList"
+          :key="product.name"
+          :to="{ name: 'ProductInfo', params: { name: product.name } }"
           class="flex items-center gap-3 bg-black/5 dark:bg-white/5 hover:bg-black/10 hover:dark:bg-white/10 transition-colors rounded-xl p-3"
         >
-          <LazyImg class="size-12 rounded-full shadow" :src="getProductIconUrl(product.productName)" />
+          <LazyImg class="size-12 rounded-full shadow" :src="getProductIconUrl(product.name)" />
           <div class="min-w-0">
             <div class="font-medium truncate">
               {{ product.name }}
             </div>
             <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              {{ t('Home.albums_songs', { p0: product.songCount?.albumCount, p1: product.songCount?.songCount }) }}
+              {{ t('Home.albums_songs', { p0: product.albumCount, p1: product.songCount }) }}
             </div>
           </div>
         </RouterLink>
@@ -330,7 +321,7 @@ onMounted(() => {
             {{ t('Home.games_covered') }}
           </div>
           <div class="text-2xl md:text-3xl font-bold mt-1">
-            {{ formatNumber(totalProducts) }}
+            {{ formatNumber(productList.length) }}
           </div>
         </div>
       </div>

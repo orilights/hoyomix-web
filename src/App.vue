@@ -7,10 +7,15 @@ import { useAlbumFavoritesQuery, useAlbumListQuery, useAppConfigQuery } from '@/
 import { completePageRender, setPageScrollElement, updatePageScroll } from '@/composables/usePageScroll'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
+import { useEffectsStore } from '@/store/effects'
 import { useMainStore } from '@/store/main'
 import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 import { useThemeStore } from '@/store/theme'
+import { getAudioPlayer } from '@/utils/player'
+
+const effects = useEffectsStore()
+watch(() => effects.settings, settings => getAudioPlayer().setEffects(settings), { immediate: true })
 
 const store = useMainStore()
 const theme = useThemeStore()

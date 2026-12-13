@@ -7,7 +7,7 @@ import { queryClient } from '@/utils/query-client'
 
 export const useMainStore = defineStore('main', {
   state: () => ({
-    productList: [] as ProductListItemInfo[],
+    configuredProducts: [] as ProductListItemInfo[],
     albumList: [] as AlbumListItemInfo[],
     backgroundUrl: '',
     showSearch: false,
@@ -44,12 +44,36 @@ export const useMainStore = defineStore('main', {
     visibleSidebarItems(): typeof sidebarNavigation {
       return this.orderedSidebarItems.filter(item => item.required || !this.sidebarHiddenItems.includes(item.name))
     },
+    // 所有游戏列表使用全库曲目数，同数时稳定保留配置顺序。
+    productList: (state) => {
+      const products = state.configuredProducts.map(product => ({ ...product, albumCount: 0, songCount: 0 }))
+      const byName = new Map(products.map(product => [product.name, product]))
+      for (const album of state.albumList) {
+        const product = byName.get(album.productName)
+        if (product) {
+          product.albumCount++
+          product.songCount += album.songCount
+        }
+      }
+      return products.sort((a, b) => b.songCount - a.songCount)
+    },
+    // 艺术家、视频来源和已选游戏只包含部分产品，未配置的条目保留在末尾。
+    sortProductKeys(): <T extends string | number>(keys: readonly T[]) => T[] {
+      const order = new Map<string | number, number>()
+      this.productList.forEach(({ productId, name, alias }, index) => {
+        order.set(productId, index)
+        order.set(name, index)
+        order.set(alias, index)
+      })
+      const rank = (key: string | number) => order.get(key) ?? order.size
+      return keys => [...keys].sort((a, b) => rank(a) - rank(b))
+    },
     // 产品 alias（如 genshin）→ 产品名称（如 原神）
     productNameMap: state =>
-      Object.fromEntries(state.productList.map(p => [p.alias, p.name] as const)),
+      Object.fromEntries(state.configuredProducts.map(p => [p.alias, p.name] as const)),
     // 产品名称（如 原神）→ 产品 alias（如 genshin）
     productAliasMap: state =>
-      Object.fromEntries(state.productList.map(p => [p.name, p.alias] as const)),
+      Object.fromEntries(state.configuredProducts.map(p => [p.name, p.alias] as const)),
   },
   actions: {
     moveSidebarItem(name: string, offset: -1 | 1) {
@@ -76,7 +100,7 @@ export const useMainStore = defineStore('main', {
       this.backgroundUrl = url
     },
     setAppConfig(data: AppConfigResponse) {
-      this.productList = data.products
+      this.configuredProducts = data.products
     },
     setAlbumLayout(key: string, layout: 'grid' | 'list') {
       this.albumLayoutMap[key] = layout

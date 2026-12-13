@@ -1,12 +1,24 @@
-import type { AlbumInfo, AlbumListItemInfo, AppConfigResponse, ArtistInfo, ArtistOverviewItem, ArtistTypeInfo, ContributionInfo, ContributionRankingPeriod, ContributionRankingResponse, EditRequestResponse, MapSongsParams, MapSongsResponse, MapSongsSort, MapTreeNode, PlaylistCollectionDetail, PlaylistCollectionFields, PlaylistCollectionSummary, PlaylistCollectionUpdate, PlaylistCreateData, PlaylistDetail, PlaylistListItem, PlaylistListResponse, PlaylistReview, PlaylistSongItem, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod, RankingResponse, SongCreditsChange, SongInfo, SongInfoChange, SongLyricInfo, SongMapsChange, SongMediaResponse, SongTagsChange } from '@/types/core'
+import type { AlbumInfo, AlbumListItemInfo, AppConfigResponse, ArtistInfo, ArtistOverviewItem, ArtistProfile, ArtistTypeInfo, ContributionInfo, ContributionRankingPeriod, ContributionRankingResponse, EditRequestResponse, MapSongsParams, MapSongsResponse, MapSongsSort, MapTreeNode, PlaylistCollectionDetail, PlaylistCollectionFields, PlaylistCollectionSummary, PlaylistCollectionUpdate, PlaylistCreateData, PlaylistDetail, PlaylistListItem, PlaylistListResponse, PlaylistReview, PlaylistSongItem, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod, RankingResponse, SongCreditsChange, SongInfo, SongInfoChange, SongLyricInfo, SongMapsChange, SongMediaResponse, SongTagsChange } from '@/types/core'
 
 import type { EditRequestDetail, EditRequestList, EditRequestParams } from '@/types/edit-request'
 
 import type { SearchPageResponse, SearchResponse, SearchType } from '@/types/search'
 
+import type { SongFilterParams, SongFilterResponse } from '@/types/song-filter'
+import type { LibraryVideo, VideoFilter, VideoLibrarySource } from '@/types/tag'
 import { apiBase } from '@/constants'
 import { fetchJson, fetchJsonMutation, NotFoundError } from '@/utils/fetch'
+import { songFilterQuery } from '@/utils/song-filter'
 import { isWordLyrics } from '@/utils/word-lyrics'
+
+export function getVideoSourcesApi() {
+  return fetchJson<{ items: VideoLibrarySource[] }>(`${apiBase}/videos/sources`)
+}
+
+export function getVideosApi(filter: VideoFilter, page: number) {
+  const query = new URLSearchParams({ ...filter, page: String(page), limit: '20' })
+  return fetchJson<{ items: LibraryVideo[], total: number }>(`${apiBase}/videos/list?${query}`)
+}
 
 export function getAlbumListApi() {
   return fetchJson<AlbumListItemInfo[]>(`${apiBase}/albums`)
@@ -14,6 +26,16 @@ export function getAlbumListApi() {
 
 export function getAlbumInfoApi(albumId: number) {
   return fetchJson<AlbumInfo>(`${apiBase}/albums/${albumId}`)
+}
+
+export function getFilteredSongsApi(filter: SongFilterParams, page: number) {
+  const query = new URLSearchParams(songFilterQuery(filter, page))
+  return fetchJson<SongFilterResponse>(`${apiBase}/songs/filter?${query}`)
+}
+
+export function getFilteredSongsPlaybackApi(filter: SongFilterParams) {
+  const query = new URLSearchParams(songFilterQuery(filter))
+  return fetchJson<{ songs: PlaylistSongItem[] }>(`${apiBase}/songs/filter/playback?${query}`)
 }
 
 export function getSongInfoApi(songId: number) {
@@ -52,6 +74,14 @@ export function getMapSongsApi(id: number, params: MapSongsParams) {
 export function getMapPlaybackApi(id: number, game: string, includeChildren: boolean, sort: MapSongsSort) {
   const query = new URLSearchParams({ game, includeChildren: String(includeChildren), sort })
   return fetchJson<{ songs: PlaylistSongItem[] }>(`${apiBase}/maps/${id}/songs/playback?${query}`)
+}
+
+export function submitArtistProfileApi(resourceId: number, changes: Partial<ArtistProfile>) {
+  return fetchJsonMutation<EditRequestResponse>(`${apiBase}/edit-requests`, 'POST', {
+    resourceType: 'artist',
+    resourceId,
+    changes,
+  })
 }
 
 export function submitSongRegionEditApi(songId: number, maps: SongMapsChange) {
@@ -263,10 +293,6 @@ export function removeFavoriteApi(songId: number) {
 
 export function getFavoritePlaylistsApi() {
   return fetchJson<{ items: PlaylistListItem[] }>(`${apiBase}/playlists/favorites`)
-}
-
-export function getPlaylistFavoriteStatusApi(id: string) {
-  return fetchJson<{ isFavorited: boolean }>(`${apiBase}/playlists/${id}/favorite`)
 }
 
 export function addPlaylistFavoriteApi(id: string) {

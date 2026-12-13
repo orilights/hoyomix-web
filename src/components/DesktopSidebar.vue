@@ -6,7 +6,7 @@ import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 
 const route = useRoute()
 const router = useRouter()

@@ -5,7 +5,7 @@ export function isLanguagePreference(value: unknown): value is LanguagePreferenc
   return value === 'auto' || value === 'zh-CN' || value === 'zh-TW' || value === 'en'
 }
 
-export function resolveLocale(language?: string): Locale {
+function resolveLocale(language?: string): Locale {
   if (!language)
     return 'zh-CN'
   try {

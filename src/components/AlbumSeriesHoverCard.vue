@@ -4,7 +4,7 @@ import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue'
 import { useId } from 'vue'
 import { useTagAlbumsQuery } from '@/composables/queries'
 import { t } from '@/i18n'
-import { getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 import { getPublishDate } from '@/utils/time'
 
 const props = defineProps<{

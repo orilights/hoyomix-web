@@ -3,7 +3,7 @@ import type { MapTreeNode, SongMapInfo, SongMapsChange } from '@/types/core'
 import { toast } from 'vue-sonner'
 import { submitSongRegionEditApi } from '@/api/music'
 import { useMapTreeQuery } from '@/composables/queries'
-import { usePendingSongEditRequest } from '@/composables/usePendingSongEditRequest'
+import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{
 
 const auth = useAuthStore()
 const visible = defineModel<boolean>({ required: true })
-const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingSongEditRequest(computed(() => props.songId), visible)
+const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingEditRequest('song', computed(() => props.songId), visible)
 
 // ── 地图树数据 ──────────────────────────────
 const { data: mapTree, isPending: loading, isError: loadError } = useMapTreeQuery(

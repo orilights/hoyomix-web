@@ -78,6 +78,12 @@ export function getShufflePrevId(state: ShuffleState): number | undefined {
   return state.history[state.cursor - 1]
 }
 
+// 插播优先于前进历史，后者按原顺序回到待播放列表。
+export function queueShuffleNext(state: ShuffleState, songId: number) {
+  const upcoming = state.history.splice(state.cursor + 1)
+  state.remaining = [...new Set([songId, ...upcoming, ...state.remaining])]
+}
+
 // 每首歌只展示一次：已播放歌曲在前，当前歌曲后面是前进历史和剩余随机顺序。
 export function getShuffleQueueIds(state: ShuffleState, currentId?: number): number[] {
   const upcoming = [...new Set([...state.history.slice(state.cursor + 1), ...state.remaining])]

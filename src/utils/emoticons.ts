@@ -1,6 +1,6 @@
 import type { Emoticon, EmoticonGroup } from '../types/emoticon'
 
-export interface CommentContentPart {
+interface CommentContentPart {
   text: string
   image?: Emoticon
 }
@@ -37,4 +37,14 @@ export function parseCommentContent(content: string, groups: EmoticonGroup[]): C
   if (offset < content.length)
     parts.push({ text: content.slice(offset) })
   return parts
+}
+
+export function normalizeRecentEmoticons(value: unknown): string[] {
+  if (!Array.isArray(value))
+    return []
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 100)
+}
+
+export function rememberRecentEmoticon(value: unknown, id: string) {
+  return [id, ...normalizeRecentEmoticons(value).filter(previous => previous !== id)].slice(0, 100)
 }

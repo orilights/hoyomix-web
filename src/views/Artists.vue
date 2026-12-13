@@ -142,7 +142,7 @@ onMounted(() => store.setBackground())
                 {{ artist.roles.join(' · ') }}
               </p>
               <p class="text-xs text-gray-500 dark:text-gray-400 break-words">
-                {{ artist.products.join(' / ') }}
+                {{ store.sortProductKeys(artist.products).join(' / ') }}
               </p>
               <p class="text-xs text-gray-500 dark:text-gray-400">
                 {{ t('Artists.songs', { count: artist.songCount }) }}

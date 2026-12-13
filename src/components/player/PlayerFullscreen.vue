@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { useElementSize, useFullscreen, useMediaQuery } from '@vueuse/core'
-import { usePlayerCoverColors } from '@/composables/usePlayerCoverColors'
+import { usePlayerImmersive } from '@/composables/usePlayerImmersive'
 import { usePlayerLyrics } from '@/composables/usePlayerLyrics'
-import { audioQualityOptions, fullscreenBackgroundOptions, getQualityLabel } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { getCoverUrl, isIOS } from '@/utils'
-import { fallbackCoverColors } from '@/utils/cover'
-import { getSleepTimerLabel } from '@/utils/sleep-timer'
+import { getCoverUrl } from '@/utils/resources'
 
 const router = useRouter()
 const player = usePlayerStore()
@@ -19,29 +16,32 @@ const {
   bufferedEnd,
   isFullscreen,
   isImmersive,
-  immersiveModeEnabled,
   immersiveControlsVisible,
   lyricData,
   lyricTranslation,
   showTranslation,
   showFullscreenLyrics,
-  showSpectrum,
-  enableAudioContext,
+  spectrumActive,
   lyricsOffset,
-  fullscreenBackgroundStyle,
   fullscreenCoverShape,
-  fullscreenCoverRotation,
-  fullscreenCoverBorder,
+  effectiveCoverRotation,
+  effectiveCoverBorder,
 } = storeToRefs(player)
 
-const isRoundCover = computed(() => fullscreenCoverShape.value === 'circle')
+const isRoundCover = computed(() => fullscreenCoverShape.value !== 'square')
+const coverFrameClasses = computed(() => ({
+  'fullscreen-cover-border': isRoundCover.value && effectiveCoverBorder.value,
+  'fullscreen-cover-vinyl': fullscreenCoverShape.value === 'vinyl',
+}))
+const coverArtClasses = computed(() => ({
+  'fullscreen-cover-art': isRoundCover.value && effectiveCoverBorder.value,
+  'fullscreen-cover-spin': isRoundCover.value && effectiveCoverRotation.value,
+  'fullscreen-cover-spin-paused': !isPlaying.value,
+}))
 const showSleepTimer = ref(false)
-const sleepTimerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.sleepTimerNow))
+const showPlayerInfo = ref(false)
+const showEffects = ref(false)
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
-const coverMenu = ref<{ x: number, y: number } | null>(null)
-const coverMenuRef = ref<HTMLElement | null>(null)
-const showPlayerMenu = ref(false)
-const playerMenuRef = ref<HTMLElement | null>(null)
 const playerMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const playerMenuId = useId()
 const headerStartRef = ref<HTMLElement | null>(null)
@@ -53,246 +53,54 @@ const headerColumns = computed(() => {
   return `minmax(${sideWidth}px, 1fr) minmax(0, auto) minmax(${sideWidth}px, 1fr)`
 })
 
-function closePlayerMenu(restoreFocus = false) {
-  const wasOpen = showPlayerMenu.value
-  showPlayerMenu.value = false
-  if (restoreFocus && wasOpen)
-    playerMenuTriggerRef.value?.focus()
-}
-
-function togglePlayerMenu() {
-  showPlayerMenu.value = !showPlayerMenu.value
-  closeCoverMenu()
-  if (showPlayerMenu.value)
-    nextTick(() => playerMenuRef.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus())
-}
-let coverPressTimer: ReturnType<typeof setTimeout> | null = null
-let coverPressStart: { x: number, y: number } | null = null
-let suppressCoverClick = false
+const isLocalDev = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+const showCoverViewport = ref(false)
+const coverViewportCanvas = ref<HTMLCanvasElement | null>(null)
+const background = useTemplateRef('background')
+const coverMenu = useTemplateRef('coverMenu')
+const desktopMenu = useTemplateRef('desktopMenu')
+const mobileMenu = useTemplateRef('mobileMenu')
+const showPlayerMenu = computed((): boolean => !!(mobileMenu.value?.visible || desktopMenu.value?.visible))
+const panelOpen = computed(() => showPlayerMenu.value || !!coverMenu.value?.visible || showSleepTimer.value || showPlayerInfo.value || showEffects.value)
+const { onImmersiveActivity, onImmersiveMovement } = usePlayerImmersive(isMobileViewport, panelOpen)
 
 function closeCoverMenu() {
-  coverMenu.value = null
+  coverMenu.value?.cancelCoverPress()
+  coverMenu.value?.closeCoverMenu()
 }
 
-function openCoverMenu(x: number, y: number) {
-  closePlayerMenu()
-  const menuWidth = 216
-  const menuHeight = 214
-  const margin = 8
-  coverMenu.value = {
-    x: Math.max(margin, Math.min(x, window.innerWidth - menuWidth - margin)),
-    y: Math.max(margin, Math.min(y, window.innerHeight - menuHeight - margin)),
-  }
-  nextTick(() => coverMenuRef.value?.querySelector<HTMLButtonElement>('button')?.focus())
+function closePlayerMenu() {
+  mobileMenu.value?.closePlayerMenu(false)
+  desktopMenu.value?.closePlayerMenu(false)
 }
 
-function openMobileCoverMenu() {
-  openCoverMenu(window.innerWidth - 224, window.innerHeight - 300)
-}
-
-function cancelCoverPress() {
-  if (coverPressTimer)
-    clearTimeout(coverPressTimer)
-  coverPressTimer = null
-  coverPressStart = null
-}
-
-function onCoverTouchStart(event: TouchEvent) {
-  cancelCoverPress()
-  if (event.touches.length !== 1)
-    return
-  const { clientX, clientY } = event.touches[0]
-  coverPressStart = { x: clientX, y: clientY }
-  coverPressTimer = setTimeout(() => {
-    suppressCoverClick = true
-    openCoverMenu(clientX, clientY)
-    coverPressTimer = null
-  }, 550)
-}
-
-function onCoverTouchMove(event: TouchEvent) {
-  const touch = event.touches[0]
-  if (!touch || !coverPressStart || Math.hypot(touch.clientX - coverPressStart.x, touch.clientY - coverPressStart.y) > 10)
-    cancelCoverPress()
-}
-
-function onCoverTouchEnd(event: TouchEvent) {
-  cancelCoverPress()
-  if (suppressCoverClick) {
-    event.preventDefault()
-    setTimeout(() => {
-      suppressCoverClick = false
-    }, 0)
-  }
-}
-
-function onCoverContextMenu(event: MouseEvent) {
-  event.preventDefault()
-  const wasTouchPress = coverPressStart !== null
-  cancelCoverPress()
-  if (wasTouchPress)
-    suppressCoverClick = true
-  openCoverMenu(event.clientX, event.clientY)
-}
-
-function onMobileCoverClick(event: MouseEvent) {
-  if (suppressCoverClick) {
-    event.preventDefault()
-    suppressCoverClick = false
-    return
-  }
-  player.setMobileFullscreenLayout('lyrics')
-}
-
-function onDocumentPointerDown(event: PointerEvent) {
-  if (coverMenu.value && !coverMenuRef.value?.contains(event.target as Node))
-    closeCoverMenu()
-  if (showPlayerMenu.value && !playerMenuRef.value?.contains(event.target as Node) && !playerMenuTriggerRef.value?.contains(event.target as Node))
-    closePlayerMenu()
-}
-
-function onDocumentKeyDown(event: KeyboardEvent) {
-  const menu = showPlayerMenu.value ? playerMenuRef.value : coverMenu.value ? coverMenuRef.value : null
-  if (!menu)
-    return
-  if (event.key === 'Escape') {
-    event.preventDefault()
-    event.stopPropagation()
-    closeCoverMenu()
-    closePlayerMenu(true)
-  }
-  else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-    event.preventDefault()
-    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
-    const index = items.indexOf(document.activeElement as HTMLButtonElement)
-    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
-    items[nextIndex]?.focus()
-  }
-  else if (event.key === 'Tab') {
-    closeCoverMenu()
-    closePlayerMenu(true)
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', onDocumentKeyDown)
-})
-
-watch(isFullscreen, (value) => {
-  if (!value) {
-    closeCoverMenu()
-    closePlayerMenu()
-    showSleepTimer.value = false
-  }
-})
-watch(isMobileViewport, () => {
-  cancelCoverPress()
+function closeMenus() {
   closeCoverMenu()
   closePlayerMenu()
-})
-watch(currentSong, (song) => {
-  if (!song)
+}
+
+watch(isMobileViewport, closeMenus)
+watch([isFullscreen, currentSong], ([fullscreen, song]) => {
+  if (!fullscreen || !song) {
+    closeMenus()
     showSleepTimer.value = false
+    showPlayerInfo.value = false
+    showEffects.value = false
+  }
 })
+
+async function openPlayerDialog(dialog: 'effects' | 'info') {
+  // 先将焦点还给菜单按钮，弹窗关闭时可返回原处。
+  await nextTick()
+  if (isFullscreen.value && currentSong.value)
+    (dialog === 'effects' ? showEffects : showPlayerInfo).value = true
+}
 
 const coverUrl = computed(() => {
   if (!currentSong.value)
     return ''
   return getCoverUrl(currentSong.value.albumPlatforms, '800px', currentSong.value.albumCoverUrl)
 })
-
-const { coverUrl: backgroundCoverUrl, gradient: coverGradient } = usePlayerCoverColors()
-const blurredCoverUrl = ref('')
-const blurredCoverAngle = ref('0deg')
-watch([isFullscreen, fullscreenBackgroundStyle, backgroundCoverUrl], async ([fullscreen, style, url], _, onCleanup) => {
-  blurredCoverUrl.value = ''
-  if (!fullscreen || style !== 'blurred-cover' || !url)
-    return
-
-  let cancelled = false
-  onCleanup(() => {
-    cancelled = true
-  })
-  const image = new Image()
-  image.src = url
-  try {
-    await image.decode()
-    if (!cancelled && url === backgroundCoverUrl.value) {
-      blurredCoverAngle.value = `${Math.random() * 48 - 24}deg`
-      blurredCoverUrl.value = url
-    }
-  }
-  catch {
-    // 封面加载失败时继续使用底层渐变。
-  }
-}, { immediate: true })
-
-const showBlurredCoverFlow = computed(() => fullscreenBackgroundStyle.value === 'blurred-cover'
-  && !!blurredCoverUrl.value && blurredCoverUrl.value === backgroundCoverUrl.value)
-const isLocalDev = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-const showCoverViewport = ref(false)
-const blurredCoverImage = ref<HTMLImageElement | null>(null)
-const coverViewportCanvas = ref<HTMLCanvasElement | null>(null)
-
-watchPostEffect((onCleanup) => {
-  if (!isLocalDev)
-    return
-
-  const image = blurredCoverImage.value
-  const canvas = coverViewportCanvas.value
-  const rotor = image?.parentElement
-  const background = rotor?.parentElement
-  const ctx = canvas?.getContext('2d')
-  if (!image || !canvas || !rotor || !background || !ctx)
-    return
-
-  const drawViewport = () => {
-    const style = getComputedStyle(image)
-    const width = Number.parseFloat(style.width)
-    const height = Number.parseFloat(style.height)
-    const rotation = new DOMMatrixReadOnly(getComputedStyle(rotor).transform)
-    const drift = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform)
-    const inverse = rotation.multiply(drift).inverse()
-    const bounds = background.getBoundingClientRect()
-    const left = Math.max(bounds.left, 0)
-    const right = Math.min(bounds.right, window.innerWidth)
-    const top = Math.max(bounds.top, 0)
-    const bottom = Math.min(bounds.bottom, window.innerHeight)
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    if (!width || !height || right <= left || bottom <= top)
-      return
-
-    // 将视口四角逆变换到背景图坐标，保留旋转后的真实取景形状。
-    const originX = bounds.left + (bounds.width + width) / 2
-    const originY = bounds.top + (bounds.height + height) / 2
-    ctx.beginPath()
-    for (const [x, y] of [[left, top], [right, top], [right, bottom], [left, bottom]]) {
-      const point = inverse.transformPoint(new DOMPoint(x - originX, y - originY))
-      ctx.lineTo((0.5 + point.x / width) * canvas.width, (0.5 + point.y / height) * canvas.height)
-    }
-    ctx.closePath()
-    ctx.lineWidth = 5
-    ctx.strokeStyle = '#111827'
-    ctx.stroke()
-    ctx.lineWidth = 2
-    ctx.strokeStyle = '#facc15'
-    ctx.stroke()
-  }
-
-  let frame = 0
-  function update() {
-    drawViewport()
-    frame = requestAnimationFrame(update)
-  }
-  update()
-  onCleanup(() => cancelAnimationFrame(frame))
-})
-
-const bg1 = ref(fallbackCoverColors.gradient)
-const bg2 = ref(fallbackCoverColors.gradient)
-const showBackground = ref(1)
 const transformPosition = ref('')
 const {
   isFullscreen: isPageFullscreen,
@@ -306,64 +114,6 @@ const { parsedLyrics, hasTimestamp, currentLineIndex, hasTranslation, wordLyricA
   currentTime,
   lyricsOffset,
 })
-
-let immersiveTimer: ReturnType<typeof setTimeout> | null = null
-const IMMERSIVE_HIDE_DELAY = 3000
-function showImmersiveControls() {
-  player.setImmersiveControlsVisible(true)
-  if (immersiveTimer)
-    clearTimeout(immersiveTimer)
-  immersiveTimer = null
-  if (showPlayerMenu.value || coverMenu.value || showSleepTimer.value || (isMobileViewport.value && player.showPlaylist))
-    return
-  immersiveTimer = setTimeout(() => {
-    player.setImmersiveControlsVisible(false)
-  }, IMMERSIVE_HIDE_DELAY)
-}
-
-function onImmersiveActivity() {
-  if (!isImmersive.value)
-    return
-  showImmersiveControls()
-}
-
-function onImmersiveMovement() {
-  // 展开的歌词区由点击或实际滚动唤醒，轻触开始时保留原布局。
-  if (isMobileViewport.value && player.mobileFullscreenLayout === 'lyrics' && !immersiveControlsVisible.value)
-    return
-  onImmersiveActivity()
-}
-
-watch([isImmersive, showPlayerMenu, coverMenu, showSleepTimer, () => isMobileViewport.value && player.showPlaylist], ([immersive]) => {
-  if (immersive) {
-    showImmersiveControls()
-  }
-  else {
-    if (immersiveTimer)
-      clearTimeout(immersiveTimer)
-    immersiveTimer = null
-    player.setImmersiveControlsVisible(true)
-  }
-})
-
-onUnmounted(() => {
-  cancelCoverPress()
-  document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', onDocumentKeyDown)
-  if (immersiveTimer)
-    clearTimeout(immersiveTimer)
-})
-
-watch(coverGradient, (gradient) => {
-  if (showBackground.value !== 1) {
-    bg1.value = gradient
-    showBackground.value = 1
-  }
-  else {
-    bg2.value = gradient
-    showBackground.value = 2
-  }
-}, { immediate: true })
 
 function close() {
   player.setFullscreen(false)
@@ -386,6 +136,13 @@ function toAlbum() {
 const touchStartY = ref(0)
 const dragOffset = ref(0)
 const snapBack = ref(false)
+let resetPositionTimer: ReturnType<typeof setTimeout> | undefined
+let snapBackTimer: ReturnType<typeof setTimeout> | undefined
+
+onUnmounted(() => {
+  clearTimeout(resetPositionTimer)
+  clearTimeout(snapBackTimer)
+})
 
 function onHeaderTouchStart(e: TouchEvent) {
   snapBack.value = false
@@ -403,14 +160,16 @@ function onHeaderTouchEnd(cancelled = false) {
     nextTick(() => {
       close()
     })
-    setTimeout(() => {
+    clearTimeout(resetPositionTimer)
+    resetPositionTimer = setTimeout(() => {
       transformPosition.value = ''
     }, 400)
   }
   else if (dragOffset.value > 0) {
     snapBack.value = true
     dragOffset.value = 0
-    setTimeout(() => {
+    clearTimeout(snapBackTimer)
+    snapBackTimer = setTimeout(() => {
       snapBack.value = false
     }, 300)
   }
@@ -429,29 +188,11 @@ function onHeaderTouchEnd(cancelled = false) {
       @mousemove="onImmersiveMovement"
       @touchstart="onImmersiveMovement"
     >
-      <div class="pointer-events-none absolute inset-0 overflow-hidden bg-gray-900" aria-hidden="true">
-        <div
-          class="background-gradient absolute inset-0 transition-opacity duration-700"
-          :style="{ background: bg1 }"
-          :class="showBackground === 1 ? 'opacity-100' : 'opacity-0'"
-        />
-        <div
-          class="background-gradient absolute inset-0 transition-opacity duration-700"
-          :style="{ background: bg2 }"
-          :class="showBackground === 2 ? 'opacity-100' : 'opacity-0'"
-        />
-        <Transition v-if="isFullscreen" name="background-flow">
-          <div v-if="showBlurredCoverFlow" :key="blurredCoverUrl" class="absolute inset-0">
-            <div class="background-cover-rotor" :style="{ '--cover-start-angle': blurredCoverAngle }">
-              <img ref="blurredCoverImage" :src="blurredCoverUrl" class="background-flow-cover" alt="">
-            </div>
-          </div>
-        </Transition>
-      </div>
-      <div class="background-mask absolute inset-0" />
+      <PlayerFullscreenBackground ref="background" :canvas="coverViewportCanvas" />
 
       <PlayerFullscreenMobile
         v-if="isMobileViewport"
+        :inert="showPlayerMenu"
         :parsed-lyrics="parsedLyrics" :has-timestamp="hasTimestamp" :current-line-index="currentLineIndex" :word-lyric-authors="wordLyricAuthors"
         @click="onImmersiveActivity" @activity="onImmersiveActivity"
         @close="close" @to-song="toSong" @to-album="toAlbum" @sleep="showSleepTimer = true"
@@ -461,115 +202,40 @@ function onHeaderTouchEnd(cancelled = false) {
           <button
             type="button"
             class="block size-full aspect-square overflow-hidden shadow-2xl cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 shrink-0"
-            :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl ring-1 ring-white/10', { 'fullscreen-cover-border': isRoundCover && fullscreenCoverBorder }]"
+            :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl ring-1 ring-white/10', coverFrameClasses]"
             :aria-label="t('PlayerFullscreen.switch_to_full_lyrics_layout')"
             :title="t('PlayerFullscreen.switch_to_full_lyrics_layout')"
-            @click="onMobileCoverClick"
-            @contextmenu="onCoverContextMenu"
-            @touchstart="onCoverTouchStart"
-            @touchmove="onCoverTouchMove"
-            @touchend="onCoverTouchEnd"
-            @touchcancel="cancelCoverPress"
+            @click="coverMenu?.onMobileCoverClick($event)"
+            @contextmenu="coverMenu?.onCoverContextMenu($event)"
+            @touchstart="coverMenu?.onCoverTouchStart($event)"
+            @touchmove="coverMenu?.onCoverTouchMove($event)"
+            @touchend="coverMenu?.onCoverTouchEnd($event)"
+            @touchcancel="coverMenu?.cancelCoverPress()"
           >
             <LazyImg
               class="size-full object-cover fullscreen-cover-image"
-              :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', { 'fullscreen-cover-art': isRoundCover && fullscreenCoverBorder, 'fullscreen-cover-spin': isRoundCover && fullscreenCoverRotation, 'fullscreen-cover-spin-paused': !isPlaying }]"
+              :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', coverArtClasses]"
               :src="coverUrl"
               :alt="t('PlayerFullscreen.cover', { p0: currentSong.songName })"
             />
           </button>
         </template>
         <template #more>
-          <div class="relative" @touchstart.stop>
-            <button
-              ref="playerMenuTriggerRef"
-              type="button"
-              class="size-11 inline-flex items-center justify-center text-white/80 hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              :class="{ 'bg-white/10': showPlayerMenu }"
-              :aria-label="t('PlayerFullscreen.player_menu')"
-              aria-haspopup="menu"
-              :aria-expanded="showPlayerMenu"
-              :aria-controls="showPlayerMenu ? playerMenuId : undefined"
-              @click="togglePlayerMenu"
-              @keydown.down.prevent="!showPlayerMenu && togglePlayerMenu()"
-            >
-              <LucideEllipsis class="size-5" />
-            </button>
-            <Transition name="player-menu">
-              <div
-                v-if="showPlayerMenu"
-                :id="playerMenuId"
-                ref="playerMenuRef"
-                role="menu"
-                :aria-label="t('PlayerFullscreen.player_settings')"
-                class="player-popup-menu absolute right-0 bottom-full mb-3 origin-bottom-right max-h-[min(65dvh,480px)] overflow-y-auto"
-                @click="closePlayerMenu()"
-              >
-                <div class="px-3 py-2 text-xs text-white/60">
-                  {{ t('Settings.audio_quality') }}
-                </div>
-                <button v-for="option in audioQualityOptions" :key="option.value" type="button" role="menuitemradio" class="player-menu-item" :aria-checked="player.quality === option.value" :disabled="!player.availableQualities.has(option.value)" @click="player.switchQuality(option.value)">
-                  <span class="flex-1">{{ getQualityLabel(option.value) }}</span>
-                  <LucideCheck v-if="player.quality === option.value" class="size-4 text-blue-400" />
-                </button>
-                <div v-if="!isIOS()" class="flex items-center gap-3 px-3 py-3" @click.stop>
-                  <LucideVolume2 class="size-4 shrink-0" aria-hidden="true" />
-                  <input type="range" min="0" max="1" step="0.01" :value="player.volume" :aria-label="t('PlayerFullscreen.volume')" class="min-w-0 w-full accent-white" @input="player.setVolume(Number(($event.target as HTMLInputElement).value))">
-                </div>
-                <button type="button" role="menuitem" class="player-menu-item" @click="openMobileCoverMenu()">
-                  <LucideImage class="size-4 shrink-0" />{{ t('PlayerFullscreen.cover_settings') }}
-                </button>
-                <button type="button" role="menuitem" class="player-menu-item" :disabled="!isPageFullscreenSupported" @click="togglePageFullscreen()">
-                  <LucideMaximize class="size-4 shrink-0" />{{ isPageFullscreen ? t('PlayerFullscreen.exit_fullscreen') : t('PlayerFullscreen.enter_fullscreen') }}
-                </button>
-                <div class="my-1 border-t border-white/15" />
-                <div role="group" :aria-label="t('Settings.fullscreen_player_background')">
-                  <div class="px-3 py-2 text-xs text-white/60" aria-hidden="true">
-                    {{ t('Settings.fullscreen_player_background') }}
-                  </div>
-                  <button
-                    v-for="option in fullscreenBackgroundOptions" :key="option.value"
-                    type="button" role="menuitemradio" class="player-menu-item"
-                    :aria-checked="fullscreenBackgroundStyle === option.value"
-                    @click.stop="fullscreenBackgroundStyle = option.value"
-                  >
-                    <span class="flex-1">{{ option.label }}</span>
-                    <LucideCheck v-if="fullscreenBackgroundStyle === option.value" class="size-4 shrink-0 text-blue-400" />
-                  </button>
-                </div>
-                <div class="my-1 border-t border-white/15" />
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="immersiveModeEnabled"
-                  @click="player.setImmersiveModeEnabled(!immersiveModeEnabled)"
-                >
-                  <LucideFocus class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('Settings.immersive_mode') }}</span>
-                  <LucideCheck v-if="immersiveModeEnabled" class="size-4 text-blue-400" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showTranslation" :disabled="!hasTranslation"
-                  :title="!hasTranslation ? t('PlayerFullscreen.no_translated_lyrics_for_this_song') : undefined"
-                  @click="player.toggleTranslation()"
-                >
-                  <LucideLanguages class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.translated_lyrics') }}</span>
-                  <LucideCheck v-if="showTranslation" class="size-4" :class="hasTranslation ? 'text-blue-400' : 'text-white/40'" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showSpectrum" :disabled="!enableAudioContext"
-                  :title="!enableAudioContext ? t('PlayerFullscreen.enable_audio_visualization_in_settings_first') : undefined"
-                  @click="player.toggleSpectrum()"
-                >
-                  <LucideAudioLines class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.spectrum_visualization') }}</span>
-                  <LucideCheck v-if="showSpectrum" class="size-4" :class="enableAudioContext ? 'text-blue-400' : 'text-white/40'" />
-                </button>
-              </div>
-            </Transition>
-          </div>
+          <button
+            ref="playerMenuTriggerRef"
+            type="button"
+            class="size-11 inline-flex items-center justify-center text-white/80 hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            :class="{ 'bg-white/10': showPlayerMenu }"
+            :aria-label="t('PlayerFullscreen.player_menu')"
+            aria-haspopup="dialog"
+            :aria-expanded="showPlayerMenu"
+            :aria-controls="showPlayerMenu ? playerMenuId : undefined"
+            @touchstart.stop
+            @click="mobileMenu?.openPlayerMenu()"
+            @keydown.down.prevent="mobileMenu?.openPlayerMenu()"
+          >
+            <LucideEllipsis class="size-5" />
+          </button>
         </template>
       </PlayerFullscreenMobile>
 
@@ -623,100 +289,14 @@ function onHeaderTouchEnd(cancelled = false) {
           </div>
 
           <div ref="headerEndRef" class="relative col-start-3 justify-self-end" @touchstart.stop>
-            <button
-              ref="playerMenuTriggerRef"
-              type="button"
-              class="size-10 inline-flex items-center justify-center text-white/80 hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              :class="{ 'bg-white/10': showPlayerMenu }"
-              :aria-label="t('PlayerFullscreen.player_menu')"
-              aria-haspopup="menu"
-              :aria-expanded="showPlayerMenu"
-              :aria-controls="showPlayerMenu ? playerMenuId : undefined"
-              @click="togglePlayerMenu"
-              @keydown.down.prevent="!showPlayerMenu && togglePlayerMenu()"
-            >
-              <LucideEllipsis class="size-5" />
-            </button>
-            <Transition name="player-menu">
-              <div
-                v-if="showPlayerMenu"
-                :id="playerMenuId"
-                ref="playerMenuRef"
-                role="menu"
-                :aria-label="t('PlayerFullscreen.player_settings')"
-                class="player-popup-menu absolute right-0 top-full mt-2 origin-top-right max-h-[calc(100dvh-96px)] overflow-y-auto"
-                @click="closePlayerMenu()"
-              >
-                <button type="button" role="menuitem" class="player-menu-item" @click="showSleepTimer = true">
-                  <LucideTimer class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('sleep_timer.sleep_timer') }}</span>
-                  <span v-if="player.sleepTimer.status !== 'off'" class="text-xs text-blue-400">{{ sleepTimerLabel }}</span>
-                </button>
-                <div class="my-1 border-t border-white/15" />
-                <div role="group" :aria-label="t('Settings.fullscreen_player_background')">
-                  <div class="px-3 py-2 text-xs text-white/60" aria-hidden="true">
-                    {{ t('Settings.fullscreen_player_background') }}
-                  </div>
-                  <button
-                    v-for="option in fullscreenBackgroundOptions" :key="option.value"
-                    type="button" role="menuitemradio" class="player-menu-item"
-                    :aria-checked="fullscreenBackgroundStyle === option.value"
-                    @click.stop="fullscreenBackgroundStyle = option.value"
-                  >
-                    <span class="flex-1">{{ option.label }}</span>
-                    <LucideCheck v-if="fullscreenBackgroundStyle === option.value" class="size-4 shrink-0 text-blue-400" />
-                  </button>
-                  <button
-                    v-if="isLocalDev && fullscreenBackgroundStyle === 'blurred-cover'"
-                    type="button" role="menuitemcheckbox" class="player-menu-item"
-                    :aria-checked="showCoverViewport"
-                    @click.stop="showCoverViewport = !showCoverViewport"
-                  >
-                    <span class="flex-1">{{ t('PlayerFullscreen.background_animation_debug') }}</span>
-                    <LucideCheck v-if="showCoverViewport" class="size-4 shrink-0 text-blue-400" />
-                  </button>
-                </div>
-                <div class="my-1 border-t border-white/15" />
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="immersiveModeEnabled"
-                  @click="player.setImmersiveModeEnabled(!immersiveModeEnabled)"
-                >
-                  <LucideFocus class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('Settings.immersive_mode') }}</span>
-                  <LucideCheck v-if="immersiveModeEnabled" class="size-4 text-blue-400" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showFullscreenLyrics"
-                  @click="player.toggleFullscreenLyrics()"
-                >
-                  <LucideScrollText class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.show_lyrics') }}</span>
-                  <LucideCheck v-if="showFullscreenLyrics" class="size-4 text-blue-400" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showTranslation" :disabled="!hasTranslation"
-                  :title="!hasTranslation ? t('PlayerFullscreen.no_translated_lyrics_for_this_song') : undefined"
-                  @click="player.toggleTranslation()"
-                >
-                  <LucideLanguages class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.translated_lyrics') }}</span>
-                  <LucideCheck v-if="showTranslation" class="size-4" :class="hasTranslation ? 'text-blue-400' : 'text-white/40'" />
-                </button>
-                <button
-                  type="button" role="menuitemcheckbox" class="player-menu-item"
-                  :aria-checked="showSpectrum" :disabled="!enableAudioContext"
-                  :title="!enableAudioContext ? t('PlayerFullscreen.enable_audio_visualization_in_settings_first') : undefined"
-                  @click="player.toggleSpectrum()"
-                >
-                  <LucideAudioLines class="size-4 shrink-0" />
-                  <span class="flex-1">{{ t('PlayerFullscreen.spectrum_visualization') }}</span>
-                  <LucideCheck v-if="showSpectrum" class="size-4" :class="enableAudioContext ? 'text-blue-400' : 'text-white/40'" />
-                </button>
-              </div>
-            </Transition>
+            <PlayerFullscreenMenu
+              ref="desktopMenu"
+              v-model:show-cover-viewport="showCoverViewport"
+              :has-translation="hasTranslation"
+              @open="closeCoverMenu"
+              @sleep="showSleepTimer = true"
+              @dialog="openPlayerDialog"
+            />
           </div>
         </div>
 
@@ -728,12 +308,12 @@ function onHeaderTouchEnd(cancelled = false) {
             <div class="w-full max-w-[40vh] mx-auto">
               <div
                 class="w-full aspect-square shadow-2xl"
-                :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', { 'fullscreen-cover-border': isRoundCover && fullscreenCoverBorder }]"
-                @contextmenu="onCoverContextMenu"
+                :class="[isRoundCover ? 'rounded-full' : 'rounded-2xl', coverFrameClasses]"
+                @contextmenu="coverMenu?.onCoverContextMenu($event)"
               >
                 <div
                   class="relative size-full"
-                  :class="{ 'fullscreen-cover-art': isRoundCover && fullscreenCoverBorder, 'fullscreen-cover-spin': isRoundCover && fullscreenCoverRotation, 'fullscreen-cover-spin-paused': !isPlaying }"
+                  :class="coverArtClasses"
                 >
                   <LazyImg
                     class="size-full fullscreen-cover-image"
@@ -742,7 +322,7 @@ function onHeaderTouchEnd(cancelled = false) {
                     :alt="t('PlayerFullscreen.cover', { p0: currentSong.songName })"
                   />
                   <canvas
-                    v-if="isLocalDev && isFullscreen && showCoverViewport && showBlurredCoverFlow"
+                    v-if="isLocalDev && isFullscreen && showCoverViewport && background?.showBlurredCoverFlow"
                     ref="coverViewportCanvas"
                     class="pointer-events-none absolute inset-0 size-full"
                     width="400" height="400" aria-hidden="true"
@@ -774,7 +354,7 @@ function onHeaderTouchEnd(cancelled = false) {
         </div>
 
         <div
-          v-if="showSpectrum && enableAudioContext" class="absolute inset-x-0 bottom-0 z-0 pointer-events-none duration-300 ease"
+          v-if="spectrumActive" class="absolute inset-x-0 bottom-0 z-0 pointer-events-none duration-300 ease"
           :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30vh' }"
           :class="{ 'translate-y-[72px]': isImmersive && !immersiveControlsVisible }"
         >
@@ -791,189 +371,50 @@ function onHeaderTouchEnd(cancelled = false) {
         <div class="absolute inset-y-0 left-0 rounded-r-full bg-white/80" :style="{ width: `${duration > 0 ? currentTime / duration * 100 : 0}%` }" />
       </div>
 
-      <div v-if="isMobileViewport && showSpectrum && enableAudioContext" class="absolute inset-x-0 bottom-0 pointer-events-none" :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30%' }">
+      <div v-if="isMobileViewport && spectrumActive" class="absolute inset-x-0 bottom-0 pointer-events-none" :style="{ height: `${player.spectrumSettings.height}px`, maxHeight: '30%' }">
         <PlayerSpectrum :active="isPlaying" />
       </div>
 
-      <Transition name="player-menu">
-        <div
-          v-if="coverMenu"
-          ref="coverMenuRef"
-          role="menu"
-          :aria-label="t('PlayerFullscreen.cover_settings')"
-          class="player-popup-menu fixed z-30 origin-top-left"
-          :style="{ left: `${coverMenu.x}px`, top: `${coverMenu.y}px` }"
-          @contextmenu.prevent
-        >
-          <div class="px-3 py-1.5 text-xs text-white/50">
-            {{ t('PlayerFullscreen.cover_shape') }}
-          </div>
-          <button
-            type="button"
-            role="menuitemradio"
-            :aria-checked="fullscreenCoverShape === 'square'"
-            class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
-            @click="player.setFullscreenCoverShape('square'); closeCoverMenu()"
-          >
-            {{ t('Settings.square') }}<LucideCheck v-if="fullscreenCoverShape === 'square'" class="size-4" />
-          </button>
-          <button
-            type="button"
-            role="menuitemradio"
-            :aria-checked="isRoundCover"
-            class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
-            @click="player.setFullscreenCoverShape('circle'); closeCoverMenu()"
-          >
-            {{ t('Settings.circle') }}<LucideCheck v-if="isRoundCover" class="size-4" />
-          </button>
-          <div class="my-1 border-t border-white/15" />
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            :aria-checked="fullscreenCoverRotation"
-            :disabled="!isRoundCover"
-            class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-white/40 disabled:hover:bg-transparent"
-            @click="fullscreenCoverRotation = !fullscreenCoverRotation; closeCoverMenu()"
-          >
-            {{ t('Settings.rotate_cover_during_playback') }}<LucideCheck v-if="fullscreenCoverRotation" class="size-4" />
-          </button>
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            :aria-checked="fullscreenCoverBorder"
-            :disabled="!isRoundCover"
-            class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-white/40 disabled:hover:bg-transparent"
-            @click="fullscreenCoverBorder = !fullscreenCoverBorder; closeCoverMenu()"
-          >
-            {{ t('Settings.cover_border') }}<LucideCheck v-if="fullscreenCoverBorder" class="size-4" />
-          </button>
-        </div>
-      </Transition>
+      <PlayerFullscreenMenuMobile
+        v-if="isMobileViewport"
+        ref="mobileMenu"
+        :player-menu-id="playerMenuId"
+        :trigger="playerMenuTriggerRef"
+        :has-translation="hasTranslation"
+        :is-page-fullscreen="isPageFullscreen"
+        :is-page-fullscreen-supported="isPageFullscreenSupported"
+        @open="closeCoverMenu"
+        @dialog="openPlayerDialog"
+        @to-song="toSong"
+        @to-album="toAlbum"
+        @toggle-page-fullscreen="togglePageFullscreen()"
+      />
+      <PlayerCoverMenu ref="coverMenu" @open="closePlayerMenu" />
     </div>
   </Transition>
+  <PlayerEffects v-model="showEffects" />
   <PlayerSleepTimer v-model="showSleepTimer" />
+  <AppDialog v-model="showPlayerInfo" :title="t('PlayerInfo.title')" size="md">
+    <PlayerInfo />
+  </AppDialog>
 </template>
 
 <style scoped>
-.player-popup-menu {
-  width: 216px;
-  max-width: calc(100vw - 16px);
-  border-radius: 12px;
-  border: 1px solid rgb(255 255 255 / 20%);
-  background: rgb(17 24 39 / 95%);
-  padding: 6px;
-  color: white;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 10%), 0 8px 10px -6px rgb(0 0 0 / 10%);
-  backdrop-filter: blur(12px);
+.fullscreen-cover-vinyl {
+  position: relative;
+  background:
+    radial-gradient(circle closest-side, transparent 96%, #08080a 97%, #303035 98.5%, #09090b 100%),
+    repeating-radial-gradient(circle closest-side, transparent 0 1px, rgb(0 0 0 / 38%) 1.5px 2px, rgb(255 255 255 / 8%) 2.5px 3px),
+    repeating-conic-gradient(from 12deg, #101014 0deg, #222228 22deg, #515156 42deg, #27272c 54deg, #111115 88deg, #19191d 128deg, #101014 180deg);
 }
 
-.player-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.player-menu-item:hover,
-.player-menu-item:focus-visible {
-  background: rgb(255 255 255 / 10%);
-  outline: none;
-}
-
-.player-menu-item:disabled {
-  color: rgb(255 255 255 / 40%);
-  background: transparent;
-  cursor: not-allowed;
-}
-
-.player-menu-enter-active {
-  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.player-menu-leave-active {
-  transition: opacity 120ms ease, transform 120ms ease;
-  pointer-events: none;
-}
-
-.player-menu-enter-from,
-.player-menu-leave-to {
-  opacity: 0;
-  transform: translateY(-4px) scale(0.96);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .player-menu-enter-active,
-  .player-menu-leave-active {
-    transition: opacity 0.01ms;
-  }
-}
-
-.background-mask {
-  background: rgba(0, 0, 0, 0.25);
-}
-
-.background-flow-enter-active,
-.background-flow-leave-active {
-  transition: opacity 700ms ease;
-}
-
-.background-flow-enter-from,
-.background-flow-leave-to {
-  opacity: 0;
-}
-
-.background-cover-rotor {
-  --cover-size: calc(180vmax + 140vmin);
-  --cover-cycle: 60s;
+.fullscreen-cover-vinyl > .fullscreen-cover-spin {
   position: absolute;
-  /* 取景中心偏向封面任一区域时，仍给旋转和模糊留出边缘。 */
-  top: 50%;
-  left: 50%;
-  width: var(--cover-size);
-  height: var(--cover-size);
-  transform: translate(-50%, -50%) rotate(var(--cover-start-angle));
-  animation: background-cover-spin var(--cover-cycle) linear infinite;
-}
-
-.background-flow-cover {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-  filter: blur(clamp(64px, 12vmax, 240px)) brightness(0.8);
-  opacity: 0.85;
-  animation: background-cover-drift var(--cover-cycle) ease-in-out infinite;
-}
-
-@keyframes background-cover-spin {
-  from { transform: translate(-50%, -50%) rotate(var(--cover-start-angle)); }
-  to { transform: translate(-50%, -50%) rotate(calc(var(--cover-start-angle) + 360deg)); }
-}
-
-@keyframes background-cover-drift {
-  0%, 100% { transform: translate(20%, 18%); }
-  25% { transform: translate(-20%, 18%); }
-  50% { transform: translate(-20%, -18%); }
-  75% { transform: translate(20%, -18%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .background-cover-rotor,
-  .background-flow-cover {
-    animation: none;
-  }
-
-  .background-gradient,
-  .background-flow-enter-active,
-  .background-flow-leave-active {
-    transition: none;
-  }
+  inset: 16%;
+  width: 68%;
+  height: 68%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #08080a, 0 0 0 3px #39393e, 0 0 0 6px #101012;
 }
 
 .fullscreen-cover-border {
@@ -1026,10 +467,6 @@ function onHeaderTouchEnd(cancelled = false) {
   transform: translateY(100%);
   opacity: 0;
 }
-@media (max-width: 767px) {
-  .player-menu-item { min-height: 44px; }
-}
-
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .fullscreen-cover-spin { animation: none; }
   .fullscreen-player-enter-active,

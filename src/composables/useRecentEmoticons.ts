@@ -1,5 +1,5 @@
 import { createSharedComposable, useLocalStorage } from '@vueuse/core'
-import { normalizeRecentEmoticons, rememberRecentEmoticon } from '@/utils/recent-emoticons'
+import { normalizeRecentEmoticons, rememberRecentEmoticon } from '@/utils/emoticons'
 
 export const useRecentEmoticons = createSharedComposable(() => {
   const stored = useLocalStorage<unknown>('hoyomix:recent-emoticons', [], { onError: () => {} })

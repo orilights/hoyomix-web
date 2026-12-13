@@ -4,7 +4,7 @@ import { usePlayerStore } from '@/store/player'
 import { createSpectrumSettings, spectrumControls } from '@/utils/spectrum'
 
 const player = usePlayerStore()
-const { spectrumSettings: settings, showSpectrum, enableAudioContext, isPlaying } = storeToRefs(player)
+const { spectrumSettings: settings, spectrumActive, enableAudioContext, isPlaying } = storeToRefs(player)
 const colorModeOptions = [
   { value: 'cover', get label() {
     return t('PlayerSpectrumSettings.match_cover_colors')
@@ -31,20 +31,20 @@ const colorModeOptions = [
           <button
             type="button"
             class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
-            :class="showSpectrum ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
+            :class="spectrumActive ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'"
             role="switch"
             :aria-label="t('PlayerSpectrumSettings.show_spectrum_in_the_fullscreen_player')"
             aria-describedby="spectrum-enabled-description"
-            :aria-checked="showSpectrum"
+            :aria-checked="spectrumActive"
             :disabled="!enableAudioContext"
-            @click="showSpectrum = !showSpectrum"
+            @click="player.toggleSpectrum()"
           >
             <span
               class="pointer-events-none inline-block size-5 rounded-full bg-white shadow ring-0 transition-transform duration-200"
-              :class="showSpectrum ? 'translate-x-5' : 'translate-x-0'"
+              :class="spectrumActive ? 'translate-x-5' : 'translate-x-0'"
             />
           </button>
-          <span class="text-sm text-gray-600 dark:text-gray-400">{{ showSpectrum ? t('Settings.enabled') : t('Settings.disabled') }}</span>
+          <span class="text-sm text-gray-600 dark:text-gray-400">{{ spectrumActive ? t('Settings.enabled') : t('Settings.disabled') }}</span>
         </div>
         <p id="spectrum-enabled-description" class="text-sm text-gray-600 dark:text-gray-400 mt-2">
           {{ t('PlayerSpectrumSettings.show_spectrum_in_the_fullscreen_player') }}<template v-if="!enableAudioContext">

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { SearchResultItem } from '@/types/search'
 import { useMainStore } from '@/store/main'
-import { getCoverUrl, getProductIconUrl, sanitizeHighlight } from '@/utils'
-import { searchTypeOptions } from '@/utils/search'
+import { getCoverUrl, getProductIconUrl } from '@/utils/resources'
+import { sanitizeHighlight, searchTypeOptions } from '@/utils/search'
 
 const props = defineProps<{ item: SearchResultItem, active?: boolean }>()
 const emit = defineEmits<{ select: [item: SearchResultItem] }>()

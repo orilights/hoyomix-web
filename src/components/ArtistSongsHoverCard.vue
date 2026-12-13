@@ -195,7 +195,10 @@ onBeforeUnmount(() => {
         @focusout="scheduleClose"
       >
         <div class="flex items-center gap-2 px-2 py-1.5">
-          <span class="font-medium flex-1 min-w-0 truncate">{{ artistName }} · {{ role }} {{ formatNumber(songCount) }}</span>
+          <span class="flex flex-1 min-w-0 items-center gap-1 font-medium">
+            <span class="truncate" :title="artistName">{{ artistName }}</span>
+            <span class="shrink-0 max-w-full break-words">· {{ role }} {{ formatNumber(songCount) }}</span>
+          </span>
           <RouterLink
             :to="{ name: 'ArtistInfo', params: { name: artistName } }"
             class="shrink-0 text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:dark:text-blue-400"

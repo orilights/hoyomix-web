@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/vue'
 import { t } from '@/i18n'
+import { menuItemClass, menuPanelClass } from './menu-styles'
 
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
   modelValue: string | number
   options: readonly SelectOption[]
+  placement?: 'bottom-start' | 'bottom-end' | 'top'
+  dark?: boolean
   placeholder?: string
   disabled?: boolean
   ariaLabel?: string
@@ -18,6 +21,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>()
 interface SelectOption {
   value: string | number
   label: string
+  desc?: string
   disabled?: boolean
 }
 
@@ -27,10 +31,11 @@ const listId = useId()
 const open = ref(false)
 const activeIndex = ref(-1)
 const selected = computed(() => props.options.find(option => option.value === props.modelValue))
+const selectedLabel = computed(() => selected.value?.label ?? props.placeholder ?? t('AppSelect.please_select'))
 const activeId = computed(() => open.value && activeIndex.value >= 0 ? `${listId}-${activeIndex.value}` : undefined)
 const { floatingStyles, isPositioned } = useFloating(trigger, menu, {
   open,
-  placement: 'bottom-start',
+  placement: computed(() => props.placement ?? 'bottom-start'),
   strategy: 'fixed',
   whileElementsMounted: autoUpdate,
   middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 }), size({
@@ -166,16 +171,22 @@ onBeforeUnmount(() => {
     :aria-controls="open ? listId : undefined"
     :aria-expanded="open"
     :aria-activedescendant="activeId"
-    class="inline-flex h-9 min-w-0 items-center justify-between gap-3 rounded-lg bg-black/5 dark:bg-white/5 px-3 text-sm text-gray-900 dark:text-gray-100 hover:bg-black/10 hover:dark:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 disabled:opacity-50 disabled:cursor-not-allowed"
+    class="inline-flex min-w-0 items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 disabled:opacity-50 disabled:cursor-not-allowed"
+    :class="{ 'h-9 justify-between gap-3 rounded-lg bg-black/5 dark:bg-white/5 px-3 text-sm text-gray-900 dark:text-gray-100 hover:bg-black/10 hover:dark:bg-white/10': !$slots.trigger }"
     @click="open ? close() : show()"
     @keydown="onKeydown"
   >
-    <span class="truncate">{{ selected?.label ?? placeholder ?? t('AppSelect.please_select') }}</span>
-    <LucideChevronDown
-      class="size-4 shrink-0 text-gray-500 dark:text-gray-400 transition-transform"
-      :class="{ 'rotate-180': open }"
-      aria-hidden="true"
-    />
+    <slot name="trigger" :label="selectedLabel">
+      <span class="flex min-w-0 items-center gap-1">
+        <slot name="prefix" />
+        <span class="truncate">{{ selectedLabel }}</span>
+      </span>
+      <LucideChevronDown
+        class="size-4 shrink-0 text-gray-500 dark:text-gray-400 transition-transform"
+        :class="{ 'rotate-180': open }"
+        aria-hidden="true"
+      />
+    </slot>
   </button>
   <Teleport to="body">
     <div
@@ -185,7 +196,7 @@ onBeforeUnmount(() => {
       role="listbox"
       :aria-label="ariaLabel"
       :aria-labelledby="ariaLabelledby"
-      class="z-[1001] w-max rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--theme-surface)] text-gray-900 dark:text-gray-100 p-1 shadow-xl text-sm overflow-y-auto overscroll-contain"
+      :class="menuPanelClass(dark)"
       :style="[floatingStyles, { visibility: isPositioned ? 'visible' : 'hidden' }]"
       @pointerdown.prevent
     >
@@ -196,16 +207,18 @@ onBeforeUnmount(() => {
         role="option"
         :aria-selected="option.value === modelValue"
         :aria-disabled="option.disabled || undefined"
-        class="flex items-center justify-between gap-3 rounded-lg px-3 py-2 break-words transition-colors"
-        :class="option.disabled ? 'opacity-40 cursor-not-allowed' : [
-          index === activeIndex ? 'bg-blue-500/10' : 'hover:bg-black/5 hover:dark:bg-white/5',
-          option.value === modelValue ? 'text-blue-600 dark:text-blue-400' : '',
-          'cursor-pointer',
+        class="justify-between"
+        :class="[
+          menuItemClass(dark, option.disabled, index === activeIndex),
+          !option.disabled && option.value === modelValue && (dark ? 'text-blue-400' : 'text-blue-600 dark:text-blue-400'),
         ]"
         @pointermove="!option.disabled && (activeIndex = index)"
         @click="choose(index)"
       >
-        <span class="min-w-0">{{ option.label }}</span>
+        <span class="min-w-0">
+          {{ option.label }}
+          <span v-if="option.desc" class="ml-1 text-xs opacity-75">{{ option.desc }}</span>
+        </span>
         <LucideCheck v-if="option.value === modelValue" class="size-4 shrink-0" aria-hidden="true" />
         <span v-else class="size-4 shrink-0" />
       </div>
