@@ -3,8 +3,8 @@ import { toast } from 'vue-sonner'
 import { useLyricsQuery } from '@/composables/queries'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { mergeLyrics } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+import { mergeLyrics } from '@/utils/lyric'
 
 const props = defineProps<{
   lyricProvider: 'ncm' | 'qq' | null

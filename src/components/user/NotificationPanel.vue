@@ -13,8 +13,8 @@ import {
 import { songInfoOptions } from '@/composables/queries'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
-import { formatRelativeTime } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+import { formatRelativeTime } from '@/utils/time'
 
 const emit = defineEmits<{
   unreadCountChange: [count: number]

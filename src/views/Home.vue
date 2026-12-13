@@ -4,8 +4,8 @@ import { getAppDescription } from '@/constants'
 import { vPageEnter } from '@/directives/page-enter'
 import { formatNumber, t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { formatDuration, getCoverUrl, getProductIconUrl } from '@/utils'
-import { getPublishDate } from '@/utils/time'
+import { getCoverUrl, getProductIconUrl } from '@/utils/resources'
+import { formatDuration, getPublishDate } from '@/utils/time'
 
 const store = useMainStore()
 const { albumList, productList } = storeToRefs(store)

@@ -5,7 +5,7 @@ import { formatNumber, i18n, t } from '@/i18n'
 
 import { useMainStore } from '@/store/main'
 import { useThemeStore } from '@/store/theme'
-import { formatDuration } from '@/utils'
+import { formatDuration } from '@/utils/time'
 
 const VChart = defineAsyncComponent(() =>
   import('@/utils/echarts').then(m => m.VChart),

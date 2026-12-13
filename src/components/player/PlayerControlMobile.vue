@@ -2,8 +2,8 @@
 import { useElementSize } from '@vueuse/core'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { formatDuration } from '@/utils'
 import { getSleepTimerLabel } from '@/utils/sleep-timer'
+import { formatDuration } from '@/utils/time'
 
 defineProps<{ controlsHidden: boolean }>()
 defineEmits<{ sleep: [] }>()

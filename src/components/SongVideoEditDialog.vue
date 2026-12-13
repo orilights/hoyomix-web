@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { TagInfo } from '@/types/core'
 import type { LibraryVideo, VideoTagData } from '@/types/tag'
-import type { VideoLink } from '@/utils/video-links'
+import type { VideoLink } from '@/utils/video'
 import { toast } from 'vue-sonner'
 import { submitSongTagsEditApi } from '@/api/music'
 import { usePendingEditRequest } from '@/composables/usePendingEditRequest'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
-import { videoPatch } from '@/utils/video-links'
-import { videoSourceName } from '@/utils/video-source'
+import { videoPatch, videoSourceName } from '@/utils/video'
 
 const props = defineProps<{ songId: number, game: string, tags: TagInfo[] }>()
 const emit = defineEmits<{ success: [] }>()

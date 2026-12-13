@@ -2,7 +2,8 @@
 import { usePageSeo } from '@/composables/usePageSeo'
 import { formatNumber, t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { formatDuration, getCoverUrl, getProductIconUrl, getProductName } from '@/utils'
+import { getCoverUrl, getProductIconUrl, getProductName } from '@/utils/resources'
+import { formatDuration } from '@/utils/time'
 
 const route = useRoute()
 const router = useRouter()

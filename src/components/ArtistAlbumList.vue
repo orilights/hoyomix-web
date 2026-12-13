@@ -9,8 +9,8 @@ import { registerSongList } from '@/composables/useSongLocator'
 import { formatNumber, t } from '@/i18n'
 import { LocalizedError } from '@/i18n/error'
 import { usePlayerStore } from '@/store/player'
-import { getCoverUrl } from '@/utils'
 import { buildPlaylistItem } from '@/utils/player-utils'
+import { getCoverUrl } from '@/utils/resources'
 import { getPublishDate } from '@/utils/time'
 
 const props = defineProps<{

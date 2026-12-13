@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LyricLine } from '@/utils'
+import type { LyricLine } from '@/utils/lyric'
 import { useElementSize } from '@vueuse/core'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'

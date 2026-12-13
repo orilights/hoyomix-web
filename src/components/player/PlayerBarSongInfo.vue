@@ -2,7 +2,7 @@
 import type { PlaylistItem } from '@/types/player'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 
 const props = defineProps<{
   song: PlaylistItem | null

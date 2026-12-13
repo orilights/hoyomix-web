@@ -12,8 +12,11 @@ import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { buildPlaylistItem, formatDuration, getCoverUrl, getProductCode, getProductIconUrl, selectLyricProvider } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+import { selectLyricProvider } from '@/utils/lyric'
+import { buildPlaylistItem } from '@/utils/player-utils'
+import { getCoverUrl, getProductCode, getProductIconUrl } from '@/utils/resources'
+import { formatDuration } from '@/utils/time'
 
 provide(asyncFadeHeightKey, true)
 

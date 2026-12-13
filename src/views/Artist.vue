@@ -7,8 +7,8 @@ import { usePageSeo } from '@/composables/usePageSeo'
 import { formatNumber, t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
-import { getProductIconUrl, getProductName } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+import { getProductIconUrl, getProductName } from '@/utils/resources'
 
 const auth = useAuthStore()
 const editing = ref(false)

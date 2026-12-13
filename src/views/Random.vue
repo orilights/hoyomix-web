@@ -8,7 +8,7 @@ import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { getProductName } from '@/utils'
+import { getProductName } from '@/utils/resources'
 
 const store = useMainStore()
 const player = usePlayerStore()

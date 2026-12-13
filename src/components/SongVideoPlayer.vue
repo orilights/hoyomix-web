@@ -4,7 +4,7 @@ import { useVideoUrlQuery } from '@/composables/queries'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
 import { getAudioPlayer } from '@/utils/player'
-import { videoSourceName } from '@/utils/video-source'
+import { videoSourceName } from '@/utils/video'
 
 const props = defineProps<{ title: string, sources: VideoSource[], initialIndex: number }>()
 const index = ref(props.initialIndex)

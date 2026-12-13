@@ -7,8 +7,9 @@ import { usePlayerSheetDrag } from '@/composables/usePlayerSheetDrag'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { usePlayerStore } from '@/store/player'
-import { formatDuration, getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 import { getShuffleQueueIds } from '@/utils/shuffle'
+import { formatDuration } from '@/utils/time'
 
 const player = usePlayerStore()
 const auth = useAuthStore()

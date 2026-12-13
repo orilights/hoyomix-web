@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LyricLine } from '@/utils'
+import type { LyricLine } from '@/utils/lyric'
 import { useResizeObserver } from '@vueuse/core'
 import { useWordLyricAnimation } from '@/composables/useWordLyricAnimation'
 import { lyricsFontSizeRange } from '@/constants'

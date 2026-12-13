@@ -5,8 +5,8 @@ import { toast } from 'vue-sonner'
 import { createPlaylistApi, updatePlaylistApi, updatePlaylistSongsApi } from '@/api/music'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { getCoverUrl } from '@/utils'
 import { queryClient } from '@/utils/query-client'
+import { getCoverUrl } from '@/utils/resources'
 
 const props = defineProps<{
   initialSongIds?: number[]

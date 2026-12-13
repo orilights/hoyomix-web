@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { formatDuration } from '@/utils'
+import { formatDuration } from '@/utils/time'
 
 const props = withDefaults(defineProps<{
   currentTime: number

@@ -13,8 +13,9 @@ import { formatNumber, t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { formatDuration, getCoverUrl, getPublishDate } from '@/utils'
 import { NotFoundError } from '@/utils/fetch'
+import { getCoverUrl } from '@/utils/resources'
+import { formatDuration, getPublishDate } from '@/utils/time'
 
 provide(asyncFadeHeightKey, true)
 

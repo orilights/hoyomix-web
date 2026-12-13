@@ -1,5 +1,6 @@
 import type { SongTagsChange } from '@/types/core'
 import type { VideoSource } from '@/types/tag'
+import { t } from '@/i18n'
 
 export interface VideoLink {
   title: string
@@ -20,4 +21,18 @@ export function videoPatch(original: VideoLink[], draft: VideoLink[]): SongTagsC
     return [{ tagType: 'video', tagName, tagData: JSON.stringify({ sources }) }]
   })
   return { add, remove }
+}
+
+const videoSourceMap: Record<string, string> = {
+  get web() {
+    return t('SongVideoEditDialog.official_website')
+  },
+  get mys() {
+    return t('SongVideoEditDialog.hoyolab_china')
+  },
+  bilibili: 'Bilibili',
+}
+
+export function videoSourceName(source: string) {
+  return videoSourceMap[source] || source
 }

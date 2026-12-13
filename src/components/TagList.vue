@@ -3,8 +3,8 @@ import type { SongMapInfo, TagInfo } from '@/types/core'
 import type { SongTag } from '@/types/song-tag'
 import type { VideoTagData } from '@/types/tag'
 import { t } from '@/i18n'
-import { formatDuration } from '@/utils'
-import { videoSourceName } from '@/utils/video-source'
+import { formatDuration } from '@/utils/time'
+import { videoSourceName } from '@/utils/video'
 
 defineProps<{
   tags: TagInfo[]

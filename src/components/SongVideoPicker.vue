@@ -4,8 +4,8 @@ import { refDebounced } from '@vueuse/core'
 import { useVideoSourcesQuery, useVideosQuery } from '@/composables/queries'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { formatDuration } from '@/utils'
-import { videoSourceName } from '@/utils/video-source'
+import { formatDuration } from '@/utils/time'
+import { videoSourceName } from '@/utils/video'
 
 const props = defineProps<{ game: string, used: Set<string>, multiple: boolean }>()
 const emit = defineEmits<{ select: [videos: LibraryVideo[]], close: [] }>()

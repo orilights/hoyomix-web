@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SongListItemInfo } from '@/types/core'
 import { t } from '@/i18n'
-import { goNeteaseClient } from '@/utils'
+import { goNeteaseClient } from '@/utils/client'
 
 interface DropdownOption {
   label: string

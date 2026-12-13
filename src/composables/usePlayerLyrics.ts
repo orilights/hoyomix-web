@@ -1,10 +1,10 @@
 import type { MaybeRefOrGetter } from 'vue'
-import type { LyricLine } from '@/utils'
+import type { LyricLine } from '@/utils/lyric'
 import { computed, toValue } from 'vue'
 import { useWordLyricsQuery } from '@/composables/queries'
 import { i18n } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
-import { findLrcLineIndex, LRC_LEAD_SECONDS, mergeLyrics } from '@/utils'
+import { findLrcLineIndex, LRC_LEAD_SECONDS, mergeLyrics } from '@/utils/lyric'
 import { selectWordTranslation, wordLyricActiveRange } from '@/utils/word-lyrics'
 
 interface UsePlayerLyricsOptions {

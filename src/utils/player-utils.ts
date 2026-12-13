@@ -1,7 +1,7 @@
 import type { AlbumInfo, PlaylistSongItem, SongListItemInfo, SongMediaResponse } from '@/types/core'
 import type { AudioQuality, PlaylistItem, SongMediaItem } from '@/types/player'
 import { audioQualityOptions, getQualityKey } from '@/constants'
-import { getCoverUrl } from './misc'
+import { getCoverUrl } from './resources'
 
 // 将服务端返回的媒体信息映射为播放器内部结构
 export function parseSongMediaResponse(response: SongMediaResponse): SongMediaItem[] {

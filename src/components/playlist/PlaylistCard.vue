@@ -4,7 +4,8 @@ import { vRevealCover } from '@/directives/reveal-cover'
 import { formatNumber, t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
-import { getCoverUrl, getPublishDate } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
+import { getPublishDate } from '@/utils/time'
 
 const props = defineProps<{
   playlist: PlaylistListItem

@@ -5,7 +5,7 @@ import { getPlaylistDetailApi, updatePlaylistSongsApi } from '@/api/music'
 import { useMyPlaylistsQuery } from '@/composables/queries'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
-import { getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 
 const props = defineProps<{
   songIds: number[]

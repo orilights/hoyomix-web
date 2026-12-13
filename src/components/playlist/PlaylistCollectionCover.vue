@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMainStore } from '@/store/main'
-import { getCoverUrl } from '@/utils'
+import { getCoverUrl } from '@/utils/resources'
 
 const props = defineProps<{ albumId: number | null }>()
 const store = useMainStore()

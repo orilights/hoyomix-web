@@ -6,7 +6,7 @@ import { audioQualityOptions } from '@/constants'
 import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/player'
 import { useThemeStore } from '@/store/theme'
-import { isIOS } from '@/utils'
+import { isIOS } from '@/utils/client'
 
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
 const player = usePlayerStore()

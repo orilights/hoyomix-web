@@ -7,8 +7,9 @@ import { audioQualityOptions, fullscreenBackgroundOptions, getQualityLabel } fro
 import { t } from '@/i18n'
 import { useEffectsStore } from '@/store/effects'
 import { usePlayerStore } from '@/store/player'
-import { getCoverUrl, isIOS } from '@/utils'
+import { isIOS } from '@/utils/client'
 import { fallbackCoverColors } from '@/utils/cover'
+import { getCoverUrl } from '@/utils/resources'
 import { getSleepTimerLabel } from '@/utils/sleep-timer'
 
 const router = useRouter()

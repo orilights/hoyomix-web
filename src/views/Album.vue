@@ -11,16 +11,11 @@ import { formatNumber, t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import {
-  buildPlaylistFromAlbum,
-  buildPlaylistItem,
-  formatDuration,
-  getCoverUrl,
-  getProductIconUrl,
-  goNeteaseClient,
-} from '@/utils'
+import { goNeteaseClient } from '@/utils/client'
 import { NotFoundError } from '@/utils/fetch'
-import { getPublishDate } from '@/utils/time'
+import { buildPlaylistFromAlbum, buildPlaylistItem } from '@/utils/player-utils'
+import { getCoverUrl, getProductIconUrl } from '@/utils/resources'
+import { formatDuration, getPublishDate } from '@/utils/time'
 
 provide(asyncFadeHeightKey, true)
 
