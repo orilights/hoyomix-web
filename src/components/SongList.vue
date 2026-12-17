@@ -127,9 +127,13 @@ function toggleSelectAll() {
   ))
 }
 
-function openSong(song: PlaylistSongItem) {
+function handleRowClick(song: PlaylistSongItem) {
   if (props.sorting || isDragging.value)
     return
+  if (props.selectable) {
+    toggleSelect(song.songId)
+    return
+  }
   if (props.playlistId) {
     router.push({
       name: 'PlaylistMusicInfo',
@@ -175,8 +179,9 @@ function handleDragEnd() {
           <th v-if="selectable" class="pl-3 p-2 w-[40px]">
             <input
               type="checkbox"
-              class="cursor-pointer"
+              class="song-checkbox"
               :checked="allSelected"
+              :indeterminate="selectedIds.size > 0 && !allSelected"
               :aria-label="t('SongList.select_all_songs')"
               @change="toggleSelectAll"
             >
@@ -233,14 +238,15 @@ function handleDragEnd() {
               'bg-blue-50/60 dark:bg-blue-500/15': selectedIds.has(row.song.songId),
               'hover:bg-black/8 hover:dark:bg-white/8': !isDragging,
             }"
-            @click="openSong(row.song)"
+            @click="handleRowClick(row.song)"
           >
-            <td v-if="selectable" class="pl-3 p-2" @click.stop>
+            <td v-if="selectable" class="pl-3 p-2">
               <input
                 type="checkbox"
-                class="cursor-pointer"
+                class="song-checkbox"
                 :checked="selectedIds.has(row.song.songId)"
                 :aria-label="t('SongList.select_song', { p0: row.song.songName })"
+                @click.stop
                 @change="toggleSelect(row.song.songId)"
               >
             </td>
@@ -370,6 +376,59 @@ function handleDragEnd() {
 </template>
 
 <style scoped>
+.song-checkbox {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #9ca3af;
+  border-radius: 5px;
+  background: var(--theme-surface, white);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.song-checkbox:hover,
+.song-checkbox:checked,
+.song-checkbox:indeterminate {
+  border-color: #3b82f6;
+}
+
+.song-checkbox:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.song-checkbox:checked,
+.song-checkbox:indeterminate {
+  background: #3b82f6;
+}
+
+.song-checkbox:checked::after {
+  content: '';
+  width: 6px;
+  height: 10px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.song-checkbox:indeterminate::after {
+  content: '';
+  width: 10px;
+  height: 2px;
+  background: white;
+  border-radius: 1px;
+}
+
+@media (forced-colors: active) {
+  .song-checkbox {
+    appearance: auto;
+  }
+}
+
 .song-list-playing-bar {
   width: 2px;
   height: 14px;

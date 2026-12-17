@@ -64,14 +64,7 @@ const favoriteTooltip = computed(() =>
     </AppButton>
   </div>
 
-  <Tooltip placement="top" theme="light" :content="t('PlaylistActions.toggle_multiple_selection')">
-    <AppButton
-      :class="multiSelectActive ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-500/25' : 'bg-gray-500/10 hover:bg-gray-500/20'"
-      @click="emit('toggleMultiSelect')"
-    >
-      <LucideListChecks class="size-4" />{{ t('PlaylistActions.select_multiple') }}
-    </AppButton>
-  </Tooltip>
+  <SongSelectionButton :active="multiSelectActive" @toggle="emit('toggleMultiSelect')" />
 
   <AppButton v-if="canSort" :disabled="sortDisabled" @click="emit('sort')">
     <LucideGripVertical class="size-4" />{{ t('Playlist.reorder') }}

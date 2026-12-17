@@ -224,6 +224,8 @@ declare module 'vue' {
     SongListPlaybackDialog: typeof import('./components/SongListPlaybackDialog.vue')['default']
     SongQueueAddDialog: typeof import('./components/SongQueueAddDialog.vue')['default']
     SongRegionEditDialog: typeof import('./components/SongRegionEditDialog.vue')['default']
+    SongSelectionBar: typeof import('./components/SongSelectionBar.vue')['default']
+    SongSelectionButton: typeof import('./components/SongSelectionButton.vue')['default']
     SongTagEditDialog: typeof import('./components/SongTagEditDialog.vue')['default']
     SongVideoEditDialog: typeof import('./components/SongVideoEditDialog.vue')['default']
     SongVideoPicker: typeof import('./components/SongVideoPicker.vue')['default']

@@ -10,6 +10,7 @@ interface DropdownOption {
 
 interface Props {
   albumId: number
+  multiSelectActive: boolean
   ncmOptions?: DropdownOption[]
   qqOptions?: DropdownOption[]
   dropdownPosition?: 'down' | 'up' | 'auto'
@@ -21,6 +22,7 @@ withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
+  toggleMultiSelect: []
   playAll: []
   addToPlaylist: []
   showComments: []
@@ -36,9 +38,11 @@ const emit = defineEmits<{
 
   <FavoriteButton type="album" :album-id="albumId" variant="action" />
 
-  <AppButton @click="emit('addToPlaylist')">
+  <AppButton v-if="!multiSelectActive" @click="emit('addToPlaylist')">
     <LucideListMusic class="size-4" />{{ t('AlbumActions.add_to_playlist') }}
   </AppButton>
+
+  <SongSelectionButton :active="multiSelectActive" @toggle="emit('toggleMultiSelect')" />
 
   <div class="detail-comment-action">
     <AppButton @click="emit('showComments')">

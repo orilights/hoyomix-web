@@ -5,6 +5,7 @@ import { useAlbumInfoQuery, useCommentThreadsQuery } from '@/composables/queries
 import { scrollPageToElement } from '@/composables/usePageScroll'
 import { usePageSeo } from '@/composables/usePageSeo'
 import { registerSongList } from '@/composables/useSongLocator'
+import { useSongSelection } from '@/composables/useSongSelection'
 import { asyncFadeHeightKey } from '@/constants/async-fade'
 import { vPageEnter } from '@/directives/page-enter'
 import { formatNumber, t } from '@/i18n'
@@ -88,6 +89,10 @@ const songGroups = computed<SongListGroup[]>(() => {
     songs: disc.songs.map(song => buildPlaylistItem(song, albumInfo.value!)),
   }))
 })
+
+const displayedSongs = computed(() => songGroups.value.length
+  ? songGroups.value.flatMap(group => group.songs)
+  : songListItems.value)
 
 const albumCoverUrl = computed(() =>
   albumInfo.value ? getCoverUrl(albumInfo.value.platforms, '512px', albumInfo.value.coverUrl) : '',
@@ -174,6 +179,9 @@ watch(albumId, () => {
   descriptionExpanded.value = false
 })
 
+const { showMultiSelect, selectedIds, toggleMultiSelect } = useSongSelection(albumId, () => {
+  activeTab.value = 'songs'
+})
 const showSelectPlaylistDialog = ref(false)
 
 const allSongIds = computed(() => albumInfo.value?.songs.map(s => s.id) ?? [])
@@ -239,10 +247,12 @@ function addAlbumToPlaylist() {
 
         <div class="detail-actions">
           <AlbumActions
+            :multi-select-active="showMultiSelect"
             :album-id="albumInfo.id"
             :ncm-options="albumInfo.platforms.ncm ? neteaseOptions : undefined"
             :qq-options="albumInfo.platforms.qq ? qqMusicOptions : undefined"
             :comment-count="commentCount"
+            @toggle-multi-select="toggleMultiSelect"
             @play-all="playAll"
             @add-to-playlist="addAlbumToPlaylist"
             @show-comments="scrollToComments"
@@ -276,7 +286,12 @@ function addAlbumToPlaylist() {
                 </AppButton>
               </div>
             </nav>
-            <SongList :songs="songListItems" :groups="songGroups" />
+            <SongList
+              v-model:selected-ids="selectedIds"
+              :songs="songListItems"
+              :groups="songGroups"
+              :selectable="showMultiSelect"
+            />
           </div>
 
           <div v-show="activeTab === 'comments'" ref="commentSection" v-page-enter="route.query.commentId ? false : 240" class="detail-comments detail-desktop-visible">
@@ -319,6 +334,12 @@ function addAlbumToPlaylist() {
         </div>
       </div>
 
+      <SongSelectionBar
+        v-if="showMultiSelect"
+        v-model:selected-ids="selectedIds"
+        :songs="displayedSongs"
+        :initial-cover-album-id="albumInfo.id"
+      />
       <SelectPlaylistDialog
         v-model="showSelectPlaylistDialog"
         :songs="songListItems"
