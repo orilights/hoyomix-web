@@ -1,5 +1,7 @@
 import type { PlatformInfoMap } from './core'
 
+export type PlaylistSongPreview = Pick<PlaylistItem, 'songId' | 'songName'>
+
 export interface PlaylistItem {
   songId: number
   songName: string

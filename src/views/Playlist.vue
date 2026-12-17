@@ -6,6 +6,7 @@ import { useCommentThreadsQuery, usePlaylistDetailQuery, usePlaylistReviewQuery 
 import { usePageSeo } from '@/composables/usePageSeo'
 import { usePlaylistSorting } from '@/composables/usePlaylistSorting'
 import { registerSongList } from '@/composables/useSongLocator'
+import { useSongSelection } from '@/composables/useSongSelection'
 import { asyncFadeHeightKey } from '@/constants/async-fade'
 import { vPageEnter } from '@/directives/page-enter'
 import { formatNumber, t } from '@/i18n'
@@ -117,8 +118,9 @@ watch(store.favoriteSongIds, () => {
     refetch()
 }, { deep: false })
 
-const showMultiSelect = ref(false)
-const selectedIds = ref<Set<number>>(new Set())
+const { showMultiSelect, selectedIds, toggleMultiSelect, resetSelection } = useSongSelection(playlistId, () => {
+  activeTab.value = 'songs'
+})
 const {
   localSongs,
   displayedSongs,
@@ -137,8 +139,7 @@ const {
   saveAndLeave,
   discardAndLeave,
 } = usePlaylistSorting(playlist, playlistId, canEdit, commentPostId, () => {
-  showMultiSelect.value = false
-  selectedIds.value = new Set()
+  resetSelection()
   activeTab.value = 'songs'
 })
 const totalDuration = computed(() => localSongs.value.reduce((total, song) => total + (Number(song.duration) || 0), 0))
@@ -166,35 +167,6 @@ function addAllToPlaylist() {
       addCount++
   }
   toast.success(addCount > 0 ? t('Playlist.added_song_to_queue', { p0: addCount }, Number(addCount)) : t('Playlist.all_songs_are_already_in_the_queue'))
-}
-
-function toggleMultiSelect() {
-  showMultiSelect.value = !showMultiSelect.value
-  if (!showMultiSelect.value)
-    selectedIds.value = new Set()
-}
-
-const selectedSongs = computed(() =>
-  localSongs.value.filter(s => selectedIds.value.has(s.songId)),
-)
-
-function playSelected() {
-  if (!selectedSongs.value.length)
-    return
-  player.replacePlaylist(selectedSongs.value)
-  toast.success(t('AlbumList.queue_replaced'))
-  selectedIds.value = new Set()
-}
-
-function addSelectedToPlaylist() {
-  let addCount = 0
-  for (const song of selectedSongs.value) {
-    const { isNew } = player.addToPlaylist(song)
-    if (isNew)
-      addCount++
-  }
-  toast.success(addCount > 0 ? t('Playlist.added_song_to_queue', { p0: addCount }, Number(addCount)) : t('Playlist.all_songs_are_already_in_the_queue'))
-  selectedIds.value = new Set()
 }
 
 async function removeSongs(ids: Set<number>, batch = false) {
@@ -480,44 +452,16 @@ async function deletePlaylist() {
             </button>
           </div>
         </Transition>
-        <Transition name="action-bar">
-          <div
-            v-if="selectedIds.size > 0"
-            class="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 bg-gray-900 text-white rounded-2xl shadow-2xl px-4 py-2.5 flex items-center gap-3 whitespace-nowrap"
-          >
-            <span class="text-sm text-white/70">{{ t('Playlist.song_selected', { p0: selectedIds.size }, Number(selectedIds.size)) }}</span>
-            <div class="w-px h-4 bg-white/20 dark:bg-[var(--theme-surface)]/20" />
-            <button
-              class="flex items-center gap-1.5 text-sm hover:text-blue-400 transition-colors cursor-pointer"
-              @click="playSelected"
-            >
-              <LucidePlay class="size-4" />{{ t('MusicActions.play') }}
-            </button>
-            <button
-              class="flex items-center gap-1.5 text-sm hover:text-blue-400 transition-colors cursor-pointer"
-              @click="addSelectedToPlaylist"
-            >
-              <LucidePlus class="size-4" />{{ t('SongList.add_to_queue') }}
-            </button>
-            <template v-if="canEdit">
-              <div class="w-px h-4 bg-white/20 dark:bg-[var(--theme-surface)]/20" />
-              <button
-                class="flex items-center gap-1.5 text-sm hover:text-red-400 transition-colors cursor-pointer"
-                :disabled="savingOrder"
-                @click="removeSongs(selectedIds, true)"
-              >
-                <LucideTrash2 class="size-4" />{{ t('SongVideoEditDialog.delete') }}
-              </button>
-            </template>
-            <button
-              class="text-white/40 hover:text-white cursor-pointer ml-1"
-              @click="selectedIds = new Set()"
-            >
-              <LucideX class="size-4" />
-            </button>
-          </div>
-        </Transition>
       </Teleport>
+
+      <SongSelectionBar
+        v-if="showMultiSelect"
+        v-model:selected-ids="selectedIds"
+        :songs="localSongs"
+        :can-remove="canEdit"
+        :busy="savingOrder"
+        @remove="removeSongs(selectedIds, true)"
+      />
 
       <AppDialog v-model="showUnsavedOrderDialog" :title="t('Playlist.unsaved_song_order')">
         <div class="px-6 py-5 text-sm text-gray-600 dark:text-gray-400">

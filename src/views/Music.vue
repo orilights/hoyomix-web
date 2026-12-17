@@ -202,7 +202,9 @@ async function scrollToComments() {
 }
 
 const showSelectPlaylistDialog = ref(false)
-const currentSongId = computed(() => musicInfo.value ? [musicInfo.value.id] : [])
+const playlistSongs = computed(() => musicInfo.value
+  ? [{ songId: musicInfo.value.id, songName: musicInfo.value.name }]
+  : [])
 
 function addSongToUserPlaylist() {
   if (!auth.requireLogin())
@@ -398,7 +400,7 @@ const { pendingRequest } = usePendingEditRequest('song', musicId)
 
       <SelectPlaylistDialog
         v-model="showSelectPlaylistDialog"
-        :song-ids="currentSongId"
+        :songs="playlistSongs"
         mode="add"
       />
 

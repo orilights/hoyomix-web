@@ -36,7 +36,6 @@ const {
 const { mutateAsync: generatePlaylist, isPending: isLoading } = useRandomPlaylistQuery()
 const showExcludeAlbumsDialog = ref(false)
 const showAlbumsDialog = ref(false)
-const showCreatePlaylistDialog = ref(false)
 const showSelectPlaylistDialog = ref(false)
 
 function normalizePlaylistLimit(value: number) {
@@ -117,12 +116,6 @@ function addAll() {
   for (const item of playlistItems.value)
     player.addToPlaylist(item)
   toast.success(t('Random.all_songs_added_to_queue'))
-}
-
-function saveAsPlaylist() {
-  if (!auth.requireLogin())
-    return
-  showCreatePlaylistDialog.value = true
 }
 
 function addToPlaylist() {
@@ -326,15 +319,9 @@ onMounted(() => {
               </AppButton>
               <AppButton
                 variant="outline"
-                @click="saveAsPlaylist"
-              >
-                <LucideListPlus class="size-3.5" />{{ t('DesktopSidebar.new_playlist') }}
-              </AppButton>
-              <AppButton
-                variant="outline"
                 @click="addToPlaylist"
               >
-                <LucideFolderPlus class="size-3.5" />{{ t('Random.add_to_playlist') }}
+                <LucideFolderPlus class="size-3.5" />{{ t('AlbumActions.add_to_playlist') }}
               </AppButton>
             </div>
             <SongList
@@ -367,14 +354,9 @@ onMounted(() => {
       :title="t('AlbumPickerDialog.select_albums')"
       @update:selected-ids="(ids: number[]) => (randomPlaylistAlbums = ids)"
     />
-    <CreatePlaylistDialog
-      v-model="showCreatePlaylistDialog"
-      :initial-song-ids="songIds"
-      @success="(id: string) => $router.push({ name: 'PlaylistDetail', params: { id } })"
-    />
     <SelectPlaylistDialog
       v-model="showSelectPlaylistDialog"
-      :song-ids="songIds"
+      :songs="randomPlaylist"
       mode="add"
     />
   </div>

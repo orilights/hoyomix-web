@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AlbumListItemInfo, PlaylistListItem } from '@/types/core'
+import type { PlaylistSongPreview } from '@/types/player'
 import { autoUpdate, flip, offset, shift, size, useFloating } from '@floating-ui/vue'
 import { toast } from 'vue-sonner'
 import { createPlaylistApi, updatePlaylistApi, updatePlaylistSongsApi } from '@/api/music'
@@ -9,7 +10,7 @@ import { queryClient } from '@/utils/query-client'
 import { getCoverUrl } from '@/utils/resources'
 
 const props = defineProps<{
-  initialSongIds?: number[]
+  initialSongs?: PlaylistSongPreview[]
   mode?: 'create' | 'edit'
   existingPlaylist?: PlaylistListItem
   initialCoverAlbumId?: number | null
@@ -25,6 +26,8 @@ const store = useMainStore()
 const { albumList } = storeToRefs(store)
 
 const loading = ref(false)
+const expanded = ref(false)
+const songs = computed(() => props.mode === 'edit' ? [] : props.initialSongs ?? [])
 const name = ref('')
 const description = ref('')
 const isPublic = ref(false)
@@ -36,6 +39,7 @@ const isEdit = computed(() => props.mode === 'edit')
 watch(visible, (v) => {
   if (!v)
     return
+  expanded.value = false
   if (isEdit.value && props.existingPlaylist) {
     name.value = props.existingPlaylist.name
     description.value = props.existingPlaylist.description ?? ''
@@ -139,9 +143,19 @@ const willTriggerUpdateInfoReview = computed(() => {
   )
 })
 
+function invalidatePlaylists() {
+  for (const key of ['myPlaylists', 'favoritePlaylists', 'playlists', 'playlistCollection'])
+    void queryClient.invalidateQueries({ queryKey: [key] })
+}
+
 async function submit() {
   if (!name.value.trim()) {
     toast.error(t('CreatePlaylistDialog.enter_a_playlist_name'))
+    return
+  }
+  const songIds = songs.value.map(song => song.songId)
+  if (songIds.length > 999) {
+    toast.error(t('CreatePlaylistDialog.too_many_songs'))
     return
   }
   loading.value = true
@@ -165,8 +179,17 @@ async function submit() {
         isPublic: isPublic.value,
       })
       playlistId = res.id
-      if (props.initialSongIds?.length) {
-        await updatePlaylistSongsApi(playlistId, props.initialSongIds)
+      if (songIds.length) {
+        try {
+          await updatePlaylistSongsApi(playlistId, songIds)
+        }
+        catch (error) {
+          // Return to the picker so retrying targets the playlist already created.
+          visible.value = false
+          invalidatePlaylists()
+          toast.error(t('CreatePlaylistDialog.songs_failed', { reason: error instanceof Error ? error.message : t('App.unknown_error') }))
+          return
+        }
       }
     }
     if (willTriggerMakePublicReview.value)
@@ -175,10 +198,7 @@ async function submit() {
       toast.info(t('CreatePlaylistDialog.changes_submitted_for_review_and_will_take_effect_after'))
     else
       toast.success(isEdit.value ? t('CreatePlaylistDialog.playlist_updated') : t('CreatePlaylistDialog.playlist_created'))
-    void queryClient.invalidateQueries({ queryKey: ['myPlaylists'] })
-    void queryClient.invalidateQueries({ queryKey: ['favoritePlaylists'] })
-    void queryClient.invalidateQueries({ queryKey: ['playlists'] })
-    void queryClient.invalidateQueries({ queryKey: ['playlistCollection'] })
+    invalidatePlaylists()
     visible.value = false
     emit('success', playlistId)
   }
@@ -197,7 +217,31 @@ async function submit() {
       {{ isEdit ? t('CreatePlaylistDialog.edit_playlist') : t('DesktopSidebar.new_playlist') }}
     </template>
 
-    <div class="p-6 space-y-4">
+    <div class="p-6 space-y-4 max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain">
+      <div v-if="songs.length" class="rounded-lg bg-gray-50 dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-200">
+        <component
+          :is="songs.length > 1 ? 'button' : 'div'"
+          :type="songs.length > 1 ? 'button' : undefined"
+          :aria-expanded="songs.length > 1 ? expanded : undefined"
+          class="w-full flex items-center gap-2 px-3 py-2.5 text-left rounded-lg"
+          :class="{ 'cursor-pointer hover:bg-black/5 dark:hover:bg-white/5': songs.length > 1 }"
+          @click="songs.length > 1 && (expanded = !expanded)"
+        >
+          <LucideMusic class="size-4 shrink-0 text-gray-400" />
+          <span class="truncate">{{ songs[0].songName }}</span>
+          <template v-if="songs.length > 1">
+            <span class="shrink-0">{{ t('CreatePlaylistDialog.song_count', { total: songs.length, others: songs.length - 1 }, songs.length - 1) }}</span>
+            <LucideChevronDown class="size-4 shrink-0 ml-auto transition-transform" :class="{ 'rotate-180': expanded }" />
+          </template>
+        </component>
+        <ol v-if="expanded" class="max-h-48 overflow-y-auto overscroll-contain border-t border-gray-200 dark:border-gray-700 py-1">
+          <li v-for="(song, index) in songs" :key="song.songId" class="flex gap-3 px-3 py-1.5">
+            <span class="w-6 shrink-0 text-right tabular-nums text-gray-400">{{ index + 1 }}</span>
+            <span class="break-words min-w-0">{{ song.songName }}</span>
+          </li>
+        </ol>
+      </div>
+
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ t('CreatePlaylistDialog.playlist_name') }}<span class="text-red-500">*</span></label>
         <input
