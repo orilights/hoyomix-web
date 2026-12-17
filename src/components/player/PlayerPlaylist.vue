@@ -27,7 +27,7 @@ const displayedPlaylist = computed(() => {
     .flatMap(id => byId.has(id) ? [byId.get(id)!] : [])
 })
 
-const showCreatePlaylistDialog = ref(false)
+const playlistMode = ref<'add' | 'overwrite'>('add')
 const showSelectPlaylistDialog = ref(false)
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
 const queuePanel = useTemplateRef<HTMLElement>('queuePanel')
@@ -43,7 +43,7 @@ watch([showPlaylist, isShuffle], ([visible, shuffled]) => {
     stopQueueScroll()
 })
 
-const playlistSongIds = computed(() => displayedPlaylist.value.map(entry => entry.song.songId))
+const playlistSongs = computed(() => displayedPlaylist.value.map(entry => entry.song))
 
 watch(showPlaylist, async (val) => {
   if (val && currentIndex.value >= 0) {
@@ -52,15 +52,10 @@ watch(showPlaylist, async (val) => {
   }
 })
 
-function saveAsNew() {
+function openPlaylistDialog(mode: 'add' | 'overwrite') {
   if (!auth.requireLogin())
     return
-  showCreatePlaylistDialog.value = true
-}
-
-function overwriteExisting() {
-  if (!auth.requireLogin())
-    return
+  playlistMode.value = mode
   showSelectPlaylistDialog.value = true
 }
 
@@ -110,8 +105,8 @@ function clearAll() {
               v-if="!isShuffle"
               position="down"
               :options="[
-                { label: t('PlayerPlaylist.save_as_a_new_playlist'), onClick: saveAsNew },
-                { label: t('PlayerPlaylist.replace_an_existing_playlist'), onClick: overwriteExisting },
+                { label: t('AlbumActions.add_to_playlist'), onClick: () => openPlaylistDialog('add') },
+                { label: t('PlayerPlaylist.replace_an_existing_playlist'), onClick: () => openPlaylistDialog('overwrite') },
               ]"
             >
               <AppButton variant="dark" size="sm">
@@ -205,15 +200,10 @@ function clearAll() {
     </div>
   </Transition>
 
-  <CreatePlaylistDialog
-    v-model="showCreatePlaylistDialog"
-    :initial-song-ids="playlistSongIds"
-  />
-
   <SelectPlaylistDialog
     v-model="showSelectPlaylistDialog"
-    :song-ids="playlistSongIds"
-    mode="overwrite"
+    :songs="playlistSongs"
+    :mode="playlistMode"
   />
 </template>
 

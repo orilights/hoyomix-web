@@ -174,7 +174,6 @@ watch(albumId, () => {
   descriptionExpanded.value = false
 })
 
-const showCreatePlaylistDialog = ref(false)
 const showSelectPlaylistDialog = ref(false)
 
 const allSongIds = computed(() => albumInfo.value?.songs.map(s => s.id) ?? [])
@@ -186,12 +185,6 @@ registerSongList({
     activeTab.value = 'songs'
   },
 })
-
-function saveAsPlaylist() {
-  if (!auth.requireLogin())
-    return
-  showCreatePlaylistDialog.value = true
-}
 
 function addAlbumToPlaylist() {
   if (!auth.requireLogin())
@@ -251,7 +244,6 @@ function addAlbumToPlaylist() {
             :qq-options="albumInfo.platforms.qq ? qqMusicOptions : undefined"
             :comment-count="commentCount"
             @play-all="playAll"
-            @save-as-playlist="saveAsPlaylist"
             @add-to-playlist="addAlbumToPlaylist"
             @show-comments="scrollToComments"
           />
@@ -327,17 +319,10 @@ function addAlbumToPlaylist() {
         </div>
       </div>
 
-      <CreatePlaylistDialog
-        v-if="albumInfo"
-        v-model="showCreatePlaylistDialog"
-        :initial-song-ids="allSongIds"
-        :initial-cover-album-id="albumInfo.id"
-        @success="(id) => $router.push({ name: 'PlaylistDetail', params: { id } })"
-      />
-
       <SelectPlaylistDialog
         v-model="showSelectPlaylistDialog"
-        :song-ids="allSongIds"
+        :songs="songListItems"
+        :initial-cover-album-id="albumInfo?.id"
         mode="add"
       />
     </div>

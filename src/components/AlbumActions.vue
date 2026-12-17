@@ -22,7 +22,6 @@ withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   playAll: []
-  saveAsPlaylist: []
   addToPlaylist: []
   showComments: []
 }>()
@@ -36,10 +35,6 @@ const emit = defineEmits<{
   </Tooltip>
 
   <FavoriteButton type="album" :album-id="albumId" variant="action" />
-
-  <AppButton @click="emit('saveAsPlaylist')">
-    <LucideListPlus class="size-4" />{{ t('AlbumActions.save_as_playlist') }}
-  </AppButton>
 
   <AppButton @click="emit('addToPlaylist')">
     <LucideListMusic class="size-4" />{{ t('AlbumActions.add_to_playlist') }}
