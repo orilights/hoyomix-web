@@ -199,7 +199,20 @@ export interface MediaSourceConfig {
   supportedQualities: number[]
 }
 
+export type AudioNames = Record<'zh-CN' | 'zh-TW' | 'en', string>
+
+export interface QualityConfig {
+  id: number
+  level: number
+  names: AudioNames
+  description: string
+  mimeType: string
+}
+
 export interface AppConfigResponse {
+  qualities: QualityConfig[]
+  defaultQualityId: number | null
+  regions: { value: string, names: AudioNames, color: string }[]
   sources: MediaSourceConfig[]
   products: ProductListItemInfo[]
 }

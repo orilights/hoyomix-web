@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core'
 import { t } from '@/i18n'
+import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 import { getSleepTimerLabel } from '@/utils/sleep-timer'
 import { formatDuration } from '@/utils/time'
 
 defineProps<{ controlsHidden: boolean }>()
 defineEmits<{ sleep: [] }>()
+const mediaSource = useMediaSourceStore()
 const player = usePlayerStore()
 const { currentTime, duration, bufferedEnd, mobileFullscreenLayout, isPlaying, isLoading, playMode, showPlaylist } = storeToRefs(player)
 const progress = useTemplateRef<HTMLElement>('progress')
@@ -27,15 +29,15 @@ const timerLabel = computed(() => getSleepTimerLabel(player.sleepTimer, player.s
     </div>
     <!-- 点击时再唤醒界面，避免触摸阶段显示控件导致首次点击被浏览器吞掉。 -->
     <div class="mobile-transport flex items-center justify-center gap-7" @touchstart.stop @mousemove.stop>
-      <button type="button" class="control-button" :aria-label="t('MusicActions.previous_song')" :disabled="playMode === 'shuffle' && !player.hasPrev" @click="player.playPrev()">
+      <button type="button" class="control-button" :aria-label="t('MusicActions.previous_song')" :disabled="!mediaSource.canPlay || (playMode === 'shuffle' && !player.hasPrev)" @click="player.playPrev()">
         <LucideSkipBack class="size-6" fill="currentColor" />
       </button>
-      <button type="button" class="control-button main-play" :aria-label="playLabel" :aria-busy="isLoading" @click="player.togglePlay()">
+      <button type="button" class="control-button main-play" :aria-label="playLabel" :disabled="!mediaSource.canPlay" :aria-busy="isLoading" @click="player.togglePlay()">
         <LucideLoader2 v-if="isLoading" class="size-8 animate-spin" />
         <LucidePause v-else-if="isPlaying" class="size-9" fill="currentColor" stroke-width="0.5" />
         <LucidePlay v-else class="size-9" fill="currentColor" />
       </button>
-      <button type="button" class="control-button" :aria-label="t('MusicActions.next_song')" @click="player.playNext()">
+      <button type="button" class="control-button" :aria-label="t('MusicActions.next_song')" :disabled="!mediaSource.canPlay" @click="player.playNext()">
         <LucideSkipForward class="size-6" fill="currentColor" />
       </button>
     </div>

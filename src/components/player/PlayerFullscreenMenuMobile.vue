@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { usePlayerSheetDrag } from '@/composables/usePlayerSheetDrag'
-import { audioQualityOptions, fullscreenBackgroundOptions, getQualityLabel } from '@/constants'
+import { fullscreenBackgroundOptions } from '@/constants'
 import { t } from '@/i18n'
 import { useEffectsStore } from '@/store/effects'
+import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 import { isIOS } from '@/utils/client'
 import { getCoverUrl } from '@/utils/resources'
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   togglePageFullscreen: []
 }>()
 const effects = useEffectsStore()
+const mediaSource = useMediaSourceStore()
 const player = usePlayerStore()
 const { currentSong, immersiveModeEnabled, showTranslation, spectrumActive, enableAudioContext, fullscreenBackgroundStyle } = storeToRefs(player)
 const backgroundStyleLabel = computed(() => fullscreenBackgroundOptions.find(option => option.value === fullscreenBackgroundStyle.value)?.label)
@@ -169,13 +171,14 @@ defineExpose({ visible: showPlayerMenu, openPlayerMenu, closePlayerMenu })
             type="button"
             class="player-menu-item"
             aria-haspopup="dialog"
+            :disabled="!mediaSource.canPlay"
             :aria-controls="playerSubmenu === 'audioQuality' ? playerSubmenuId : undefined"
             :aria-expanded="playerSubmenu === 'audioQuality'"
             @click="openPlayerSubmenu('audioQuality', $event)"
           >
             <LucideSlidersHorizontal class="size-4 shrink-0" />
             <span class="flex-1">{{ t('Settings.audio_quality') }}</span>
-            <span class="text-white/60">{{ getQualityLabel(player.quality) }}</span>
+            <span class="text-white/60">{{ mediaSource.qualityName(player.targetQuality) }}</span>
             <LucideChevronRight class="size-4 shrink-0 text-white/60" />
           </button>
           <button
@@ -270,14 +273,14 @@ defineExpose({ visible: showPlayerMenu, openPlayerMenu, closePlayerMenu })
             </div>
             <div v-if="playerSubmenu === 'audioQuality'" class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
               <button
-                v-for="option in audioQualityOptions" :key="option.value"
+                v-for="option in mediaSource.qualityOptions" :key="option.value"
                 type="button" class="player-menu-item"
-                :aria-pressed="player.quality === option.value"
+                :aria-pressed="player.targetQuality === option.value"
                 :disabled="!player.availableQualities.has(option.value)"
                 @click="player.switchQuality(option.value); closePlayerSubmenu()"
               >
-                <span class="flex-1">{{ option.label }}</span>
-                <LucideCheck v-if="player.quality === option.value" class="size-4 text-blue-400" />
+                <span class="flex-1">{{ option.label }} <span class="text-xs text-white/60">{{ option.description }}</span></span>
+                <LucideCheck v-if="player.targetQuality === option.value" class="size-4 text-blue-400" />
               </button>
             </div>
             <div v-else-if="playerSubmenu === 'backgroundStyle'" class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">

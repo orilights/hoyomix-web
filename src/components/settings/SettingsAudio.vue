@@ -1,38 +1,30 @@
 <script setup lang="ts">
 import type { AudioQuality } from '@/types/player'
-import { audioQualityOptions, getQualityName, mediaSourceRegionOptions } from '@/constants'
 import { t } from '@/i18n'
 import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
-import { canPlayQuality } from '@/utils/player-utils'
 
 const player = usePlayerStore()
-const { quality } = storeToRefs(player)
+const { targetQuality: quality } = storeToRefs(player)
 const mediaSource = useMediaSourceStore()
 
 function formatLatency(ms: number | undefined): string {
   return ms == null ? '-' : `${Math.round(ms)}ms`
 }
 
-function regionLabel(region: string): string {
-  return mediaSourceRegionOptions.find(o => o.value === region)?.label ?? region
+const badgeColors: Record<string, string> = {
+  green: 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400',
+  purple: 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400',
+  blue: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400',
 }
-
-function regionBadgeClass(region: string): string {
-  return mediaSourceRegionOptions.find(o => o.value === region)?.badgeClass ?? 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
+function regionBadgeClass(region: string) {
+  const color = mediaSource.regions.find(r => r.value === region)?.color
+  return (color && badgeColors[color]) || 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
 }
-
-function qualityText(qualities: number[]): string {
-  return qualities.map(q => getQualityName(q)).join(' / ')
+function qualityText(qualities: number[]) {
+  return qualities.map(mediaSource.qualityName).join(' / ')
 }
-
-// 音频质量选项：使用所有媒体源支持的质量（并集）进行过滤；媒体源未加载时显示全部
-const availableQualityOptions = computed(() => {
-  if (!mediaSource.isLoaded || mediaSource.sources.length === 0)
-    return audioQualityOptions.filter(o => canPlayQuality(o.value))
-  const supported = new Set(mediaSource.sources.flatMap(s => s.supportedQualities))
-  return audioQualityOptions.filter(o => supported.has(o.value) && canPlayQuality(o.value))
-})
+const availableQualityOptions = computed(() => mediaSource.qualityOptions.filter(q => mediaSource.playableIds.has(q.value)))
 </script>
 
 <template>
@@ -96,7 +88,7 @@ const availableQualityOptions = computed(() => {
                     class="text-xs px-1.5 py-0.5 rounded shrink-0"
                     :class="regionBadgeClass(source.region)"
                   >
-                    {{ regionLabel(source.region) }}
+                    {{ mediaSource.regionName(source.region) }}
                   </span>
                 </div>
                 <span class="text-sm shrink-0">
@@ -122,6 +114,7 @@ const availableQualityOptions = computed(() => {
           {{ t('Settings.audio_quality') }}
         </div>
         <RadioGroup
+          v-if="quality !== null && mediaSource.canPlay"
           :aria-label="t('Settings.audio_quality')"
           :options="availableQualityOptions"
           :model-value="quality"

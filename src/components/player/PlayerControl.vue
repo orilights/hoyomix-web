@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
+import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 import { formatDuration } from '@/utils/time'
 
 const props = defineProps<{ light?: boolean }>()
 
+const mediaSource = useMediaSourceStore()
 const player = usePlayerStore()
 const { currentTime, duration, bufferedEnd } = storeToRefs(player)
 const skipButtonColors = computed(() => props.light ? 'text-gray-600 hover:text-gray-900' : 'text-gray-400 hover:text-white')
@@ -16,7 +18,7 @@ const skipButtonColors = computed(() => props.light ? 'text-gray-600 hover:text-
       <Tooltip :content="t('MusicActions.previous_song')" placement="top" align="center">
         <button
           :aria-label="t('MusicActions.previous_song')"
-          :disabled="player.playMode === 'shuffle' && !player.hasPrev"
+          :disabled="!mediaSource.canPlay || (player.playMode === 'shuffle' && !player.hasPrev)"
           class="transition-colors cursor-pointer p-1 disabled:opacity-40 disabled:cursor-not-allowed"
           :class="skipButtonColors"
           @click="player.playPrev()"
@@ -32,7 +34,7 @@ const skipButtonColors = computed(() => props.light ? 'text-gray-600 hover:text-
           :aria-label="t('MusicActions.next_song')"
           class="transition-colors cursor-pointer p-1"
           :class="skipButtonColors"
-          @click="player.playNext()"
+          :disabled="!mediaSource.canPlay" @click="player.playNext()"
         >
           <LucideSkipForward class="size-5" fill="currentColor" />
         </button>

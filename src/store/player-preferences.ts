@@ -8,7 +8,7 @@ export function createPlayerPreferences() {
     songListPlayBehavior: 'ask' as SongListPlayBehavior,
     songQueueAddBehavior: 'ask' as SongQueueAddBehavior,
     volume: 0.8,
-    quality: 1 as AudioQuality,
+    quality: null as AudioQuality | null,
     showSpectrum: false,
     spectrumSettings: createSpectrumSettings(),
     enableAudioContext: true,

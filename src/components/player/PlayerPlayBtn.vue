@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
+import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 
 defineProps<{ light?: boolean }>()
 
+const mediaSource = useMediaSourceStore()
 const player = usePlayerStore()
 const { isPlaying, isLoading } = storeToRefs(player)
 
@@ -20,7 +22,7 @@ const playBtnTip = computed(() => {
       :aria-label="playBtnTip"
       class="rounded-full p-2 transition-colors cursor-pointer"
       :class="light ? 'text-gray-600 hover:text-gray-900 bg-gray-100 hover:bg-gray-200' : 'text-white bg-white/10 hover:bg-white/20'"
-      @click="player.togglePlay()"
+      :disabled="!mediaSource.canPlay" @click="player.togglePlay()"
     >
       <LucideLoader2 v-if="isLoading" class="size-5 animate-spin" />
       <LucidePlay v-else-if="!isPlaying" class="size-5" fill="currentColor" />

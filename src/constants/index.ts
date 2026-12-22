@@ -1,4 +1,4 @@
-import type { AudioQuality, FullscreenBackgroundStyle, FullscreenCoverShape } from '@/types/player'
+import type { FullscreenBackgroundStyle, FullscreenCoverShape } from '@/types/player'
 import { t } from '@/i18n'
 
 export const apiBase = import.meta.env.VITE_API_BASE as string
@@ -27,52 +27,6 @@ export const fullscreenBackgroundOptions: { value: FullscreenBackgroundStyle, la
   { value: 'blurred-cover', get label() {
     return t('Settings.fullscreen_background_dynamic_glow')
   } },
-]
-
-export const audioQualityOptions: { value: AudioQuality, label: string, key: string, desc: string }[] = [
-  { value: 9, get label() {
-    return t('index.lossless')
-  }, key: 'flac', get desc() {
-    return t('index.flac_lossless_audio')
-  } },
-  { value: 5, get label() {
-    return t('index.high')
-  }, key: 'mp3_320', desc: 'MP3 320kbps' },
-  { value: 1, get label() {
-    return t('index.standard')
-  }, key: 'opus_96', desc: 'Opus 96kbps' },
-]
-
-export function getQualityLabel(q: AudioQuality): string {
-  return audioQualityOptions.find(o => o.value === q)?.label ?? t('index.high_quality')
-}
-
-export function getQualityKey(q: AudioQuality): string {
-  return audioQualityOptions.find(o => o.value === q)?.key ?? 'mp3_320'
-}
-
-// 音质数值 → 中文名（媒体源 supportedQualities 展示用，未知值回退）
-export function getQualityName(q: number): string {
-  return audioQualityOptions.find(o => o.value === q)?.label ?? t('index.quality', { p0: q })
-}
-
-// 媒体源区域标签配置（名称与徽标样式）
-interface MediaSourceRegionOption {
-  value: string
-  label: string
-  badgeClass: string
-}
-
-export const mediaSourceRegionOptions: MediaSourceRegionOption[] = [
-  { value: 'china', get label() {
-    return t('index.mainland_china')
-  }, badgeClass: 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-400' },
-  { value: 'overseas', get label() {
-    return t('index.overseas')
-  }, badgeClass: 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-400' },
-  { value: 'global', get label() {
-    return t('index.global')
-  }, badgeClass: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-400' },
 ]
 
 export const artistPriorityGroups = [

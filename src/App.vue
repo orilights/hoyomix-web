@@ -109,7 +109,8 @@ watch(appConfigData, (data) => {
   if (!data)
     return
   store.setAppConfig(data)
-  mediaSource.fetchAndConfigure(data.sources)
+  mediaSource.configure(data)
+  player.configurePlayback()
 }, { immediate: true })
 
 watch(isAlbumListError, (val) => {
@@ -156,7 +157,7 @@ function onPageScrollDestroyed() {
 }
 
 watch(() => mediaSource.selectedSource, () => {
-  if (!isLoading.value)
+  if (mediaSource.canPlay && player.currentMediaItems.length && !isLoading.value)
     player.reloadCurrentSong()
 })
 
@@ -201,6 +202,12 @@ onUnmounted(() => {
       </AsyncFade>
     </div>
     <div v-else class="app-page-content relative px-4 md:px-16 xl:px-8 pt-6 pb-7">
+      <div v-if="!mediaSource.canPlay" role="status" class="flex items-center justify-center gap-3 mb-4 text-sm">
+        {{ t('App.audio_unavailable') }}
+        <AppButton size="sm" :disabled="isAppConfigFetching" @click="refetchAppConfig()">
+          {{ t('App.retry') }}
+        </AppButton>
+      </div>
       <router-view v-slot="{ Component }">
         <!-- enter 时新页面已插入 DOM 且仍透明，滚动应在淡入开始前恢复。 -->
         <Transition name="page-fade" mode="out-in" appear @enter="completePageRender">

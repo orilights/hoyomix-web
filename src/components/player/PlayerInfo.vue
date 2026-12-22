@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useIntervalFn } from '@vueuse/core'
-import { audioQualityOptions, getQualityName, mediaSourceRegionOptions } from '@/constants'
 import { t } from '@/i18n'
 import { useEffectsStore } from '@/store/effects'
+import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 import { getAudioPlayer, normalizationLimits } from '@/utils/player'
 import { formatDuration } from '@/utils/time'
 
 const effects = useEffectsStore()
+const mediaSource = useMediaSourceStore()
 const player = usePlayerStore()
 const audio = getAudioPlayer()
 const info = shallowRef(audio.getPlaybackInfo())
@@ -41,12 +42,12 @@ function db(value: number) {
 
 const playback = computed(() => {
   const item = media.value
-  const region = mediaSourceRegionOptions.find(r => r.value === item?.region)?.label || item?.region
-  const quality = audioQualityOptions.find(q => q.value === item?.quality)
+  const region = item ? mediaSource.regionName(item.region) : ''
+  const quality = mediaSource.qualityOptions.find(q => q.value === item?.quality)
   return [
     [t('Settings.audio_source'), item ? [item.sourceName, region].filter(Boolean).join(' · ') : '—'],
-    [t('Settings.audio_quality'), item ? [getQualityName(item.quality), quality?.desc].filter(Boolean).join(' · ') : '—'],
-    ...(item && item.quality !== player.quality ? [[t('PlayerInfo.preferred'), getQualityName(player.quality)]] : []),
+    [t('Settings.audio_quality'), item ? [mediaSource.qualityName(item.quality), quality?.description].filter(Boolean).join(' · ') : '—'],
+    ...(item && item.quality !== player.targetQuality ? [[t('PlayerInfo.preferred'), mediaSource.qualityName(player.targetQuality)]] : []),
     [t('PlayerFullscreen.volume'), `${Math.round(info.value.volume * 100)}%`],
     ...(info.value.sampleRate ? [[t('PlayerInfo.sample_rate'), `${info.value.sampleRate} Hz`]] : []),
   ]
@@ -101,7 +102,6 @@ const loudness = computed(() => {
   const m = measurement.value
   const { targetLufs, peakDb, maxBoostDb } = normalizationLimits
   return [
-    ...(m && media.value?.quality !== 5 ? [[t('PlayerInfo.measured_source'), 'MP3 320kbps']] : []),
     [t('PlayerInfo.integrated'), m ? `${m.integratedLufs.toFixed(1)} LUFS` : '—'],
     [t('PlayerInfo.peak'), m ? `${m.truePeakDb.toFixed(1)} dBTP` : '—'],
     [t('PlayerInfo.target'), `${targetLufs} LUFS`],

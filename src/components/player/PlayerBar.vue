@@ -2,13 +2,14 @@
 import type { PlayMode } from '@/types/player'
 import { useMediaQuery } from '@vueuse/core'
 import { usePlayerLyrics } from '@/composables/usePlayerLyrics'
-import { audioQualityOptions } from '@/constants'
 import { t } from '@/i18n'
+import { useMediaSourceStore } from '@/store/media-source'
 import { usePlayerStore } from '@/store/player'
 import { useThemeStore } from '@/store/theme'
 import { isIOS } from '@/utils/client'
 
 const isMobileViewport = useMediaQuery('(max-width: 767px)')
+const mediaSource = useMediaSourceStore()
 const player = usePlayerStore()
 const {
   currentSong,
@@ -20,7 +21,7 @@ const {
   lyricsOffset,
   volume,
   playMode,
-  quality,
+  targetQuality: quality,
   isFullscreen,
   isImmersive,
   immersiveControlsVisible,
@@ -75,9 +76,9 @@ const playModeTip = computed(() => {
 })
 
 const qualityOptions = computed(() =>
-  audioQualityOptions.map(opt => ({
+  mediaSource.qualityOptions.map(opt => ({
     label: opt.label,
-    desc: opt.desc,
+    desc: opt.description,
     disabled: !availableQualities.value.has(opt.value),
     value: opt.value,
   })),
@@ -271,7 +272,7 @@ onMounted(() => {
                 class="flex items-center gap-1 md:gap-2 shrink-0 md:shrink md:w-[240px] ml-auto justify-end xl:flex-1 xl:min-w-0 xl:w-auto"
               >
                 <AppSelect
-                  v-if="!isMobileViewport"
+                  v-if="!isMobileViewport && quality !== null && mediaSource.canPlay"
                   :model-value="quality"
                   :options="qualityOptions"
                   :aria-label="t('Settings.audio_quality')"
@@ -280,8 +281,8 @@ onMounted(() => {
                   dark
                   class="text-xs font-bold px-2 py-1 rounded border shrink-0"
                   :class="light
-                    ? (quality === 9 ? 'text-amber-800 border-amber-600/50 hover:bg-amber-100' : 'text-gray-700 border-gray-400/60 hover:bg-gray-500/10')
-                    : (quality === 9 ? 'text-amber-400 border-amber-400/50 hover:bg-amber-400/10' : 'text-white/60 border-white/30 hover:bg-white/10')"
+                    ? 'text-gray-700 border-gray-400/60 hover:bg-gray-500/10'
+                    : 'text-white/60 border-white/30 hover:bg-white/10'"
                   @update:model-value="selectQuality"
                 >
                   <template #trigger="{ label }">
