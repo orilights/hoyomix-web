@@ -273,7 +273,7 @@ defineExpose({ visible: showPlayerMenu, openPlayerMenu, closePlayerMenu })
             </div>
             <div v-if="playerSubmenu === 'audioQuality'" class="min-h-0 overflow-y-auto overscroll-contain px-2 py-1">
               <button
-                v-for="option in mediaSource.qualityOptions" :key="option.value"
+                v-for="option in mediaSource.playerQualityOptions" :key="option.value"
                 type="button" class="player-menu-item"
                 :aria-pressed="player.targetQuality === option.value"
                 :disabled="!player.availableQualities.has(option.value)"

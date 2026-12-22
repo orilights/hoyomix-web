@@ -13,17 +13,18 @@ export const useMediaSourceStore = defineStore('media-source', () => {
   // 媒体源配置列表
   const sources = ref<MediaSourceConfig[]>([])
   const qualities = ref<QualityConfig[]>([])
-  const defaultQualityId = ref<number | null>(null)
+  const defaultQualityLevel = ref<number | null>(null)
   const regions = ref<AppConfigResponse['regions']>([])
-  const playableIds = computed(() => {
+  const playableById = computed(() => {
     const supported = new Set(sources.value.flatMap(s => s.supportedQualities))
     const audio = document.createElement('audio')
-    return new Set(qualities.value.filter(q => supported.has(q.id) && audio.canPlayType(q.mimeType)).map(q => q.id))
+    return new Map(qualities.value.filter(q => supported.has(q.id) && audio.canPlayType(q.mimeType)).map(q => [q.id, q.level] as const))
   })
-  const canPlay = computed(() => defaultQualityId.value !== null && playableIds.value.size > 0)
-  const qualityOptions = computed(() => qualities.value.map(q => ({ value: q.id, label: q.names[i18n.global.locale.value], description: q.description })))
-  function qualityName(id: number | null) {
-    return qualityOptions.value.find(q => q.value === id)?.label ?? '—'
+  const canPlay = computed(() => defaultQualityLevel.value !== null && playableById.value.size > 0)
+  const qualityOptions = computed(() => qualities.value.map(q => ({ id: q.id, value: q.level, label: q.names[i18n.global.locale.value], description: q.description })))
+  const playerQualityOptions = computed(() => [...qualityOptions.value].reverse())
+  function qualityName(level: number | null) {
+    return qualityOptions.value.find(q => q.value === level)?.label ?? '—'
   }
   function regionName(value: string) {
     return regions.value.find(r => r.value === value)?.names[i18n.global.locale.value] ?? value
@@ -105,9 +106,9 @@ export const useMediaSourceStore = defineStore('media-source', () => {
     )
     && new Set(list.map(q => q.id)).size === list.length
     && new Set(list.map(q => q.level)).size === list.length
-    && list.some(q => q.id === data.defaultQualityId)
-    qualities.value = valid ? [...list].sort((a, b) => b.level - a.level) : []
-    defaultQualityId.value = valid ? data.defaultQualityId : null
+    && list.some(q => q.level === data.defaultQualityLevel)
+    qualities.value = valid ? [...list].sort((a, b) => a.level - b.level) : []
+    defaultQualityLevel.value = valid ? data.defaultQualityLevel : null
     regions.value = Array.isArray(data.regions) ? data.regions.filter(r => r?.value && r.names) : []
     sources.value = Array.isArray(data.sources) ? data.sources.filter(s => s?.name && s.baseUrl && Array.isArray(s.supportedQualities)) : []
     isLoaded.value = true
@@ -139,8 +140,9 @@ export const useMediaSourceStore = defineStore('media-source', () => {
     qualityName,
     regions,
     regionName,
-    defaultQualityId,
-    playableIds,
+    defaultQualityLevel,
+    playableById,
+    playerQualityOptions,
     canPlay,
     testLatency,
     selectSource,

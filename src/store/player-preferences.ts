@@ -8,7 +8,9 @@ export function createPlayerPreferences() {
     songListPlayBehavior: 'ask' as SongListPlayBehavior,
     songQueueAddBehavior: 'ask' as SongQueueAddBehavior,
     volume: 0.8,
-    quality: null as AudioQuality | null,
+    qualityLevel: null as AudioQuality | null,
+    // 旧版保存的是 ID，首次拿到有效配置后迁移并移除此字段。
+    quality: undefined as number | null | undefined,
     showSpectrum: false,
     spectrumSettings: createSpectrumSettings(),
     enableAudioContext: true,
@@ -36,6 +38,7 @@ export const playerPreferenceKeys = [
   'songListPlayBehavior',
   'songQueueAddBehavior',
   'volume',
+  'qualityLevel',
   'quality',
   'showSpectrum',
   'spectrumSettings',

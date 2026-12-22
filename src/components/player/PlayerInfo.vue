@@ -43,11 +43,11 @@ function db(value: number) {
 const playback = computed(() => {
   const item = media.value
   const region = item ? mediaSource.regionName(item.region) : ''
-  const quality = mediaSource.qualityOptions.find(q => q.value === item?.quality)
+  const quality = mediaSource.qualityOptions.find(q => q.value === item?.level)
   return [
     [t('Settings.audio_source'), item ? [item.sourceName, region].filter(Boolean).join(' · ') : '—'],
-    [t('Settings.audio_quality'), item ? [mediaSource.qualityName(item.quality), quality?.description].filter(Boolean).join(' · ') : '—'],
-    ...(item && item.quality !== player.targetQuality ? [[t('PlayerInfo.preferred'), mediaSource.qualityName(player.targetQuality)]] : []),
+    [t('Settings.audio_quality'), item ? [mediaSource.qualityName(item.level), quality?.description].filter(Boolean).join(' · ') : '—'],
+    ...(item && item.level !== player.targetQuality ? [[t('PlayerInfo.preferred'), mediaSource.qualityName(player.targetQuality)]] : []),
     [t('PlayerFullscreen.volume'), `${Math.round(info.value.volume * 100)}%`],
     ...(info.value.sampleRate ? [[t('PlayerInfo.sample_rate'), `${info.value.sampleRate} Hz`]] : []),
   ]

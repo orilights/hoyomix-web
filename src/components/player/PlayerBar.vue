@@ -76,7 +76,7 @@ const playModeTip = computed(() => {
 })
 
 const qualityOptions = computed(() =>
-  mediaSource.qualityOptions.map(opt => ({
+  mediaSource.playerQualityOptions.map(opt => ({
     label: opt.label,
     desc: opt.description,
     disabled: !availableQualities.value.has(opt.value),

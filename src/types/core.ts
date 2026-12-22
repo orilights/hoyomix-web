@@ -211,7 +211,7 @@ export interface QualityConfig {
 
 export interface AppConfigResponse {
   qualities: QualityConfig[]
-  defaultQualityId: number | null
+  defaultQualityLevel: number | null
   regions: { value: string, names: AudioNames, color: string }[]
   sources: MediaSourceConfig[]
   products: ProductListItemInfo[]

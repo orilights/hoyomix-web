@@ -1,23 +1,21 @@
 import type { AlbumInfo, PlaylistSongItem, SongListItemInfo, SongMediaResponse } from '@/types/core'
 import type { SongMediaItem } from '@/types/player'
 
-export function parseSongMediaResponse(response: SongMediaResponse, playableIds: Set<number>): SongMediaItem[] {
-  return response.medias.filter(item => playableIds.has(item.quality))
+// 媒体接口仍用 ID 关联资源，播放器只使用等级。
+export function parseSongMediaResponse(response: SongMediaResponse, playableById: Map<number, number>): SongMediaItem[] {
+  return response.medias.flatMap(({ quality, ...item }) => {
+    const level = playableById.get(quality)
+    return level === undefined ? [] : [{ ...item, level }]
+  })
 }
 
-// 等级从高到低。先在首选源内找目标和较低档，再从最近的较高档开始尝试。
-export function selectMediaUrlsWithSource(items: SongMediaItem[], quality: number, preferredSource: string | null, orderedIds: number[]): string[] {
-  const index = orderedIds.indexOf(quality)
-  if (index < 0)
-    return []
-  const order = [...orderedIds.slice(index), ...orderedIds.slice(0, index).reverse()]
+export function selectMediaUrlsWithSource(items: SongMediaItem[], targetLevel: number, preferredSource: string | null): string[] {
+  // 取不高于目标的最高等级，只有更高等级时取其中最低者。
   function select(group: SongMediaItem[]) {
-    for (const id of order) {
-      const urls = group.filter(item => item.quality === id).map(item => item.url)
-      if (urls.length)
-        return urls
-    }
-    return []
+    const levels = group.map(item => item.level)
+    const lower = levels.filter(level => level <= targetLevel)
+    const best = lower.length ? Math.max(...lower) : Math.min(...levels)
+    return group.filter(item => item.level === best).map(item => item.url)
   }
   if (!preferredSource)
     return select(items)

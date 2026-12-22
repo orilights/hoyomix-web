@@ -50,7 +50,7 @@ export const usePlayerStore = defineStore('player', {
   getters: {
     targetQuality: (state) => {
       const media = useMediaSourceStore()
-      return media.qualities.some(q => q.id === state.quality) ? state.quality : media.defaultQualityId
+      return media.qualities.some(q => q.level === state.qualityLevel) ? state.qualityLevel : media.defaultQualityLevel
     },
     spectrumActive: state => state.enableAudioContext && state.showSpectrum,
     effectiveCoverRotation: state => state.fullscreenCoverShape === 'vinyl' || state.fullscreenCoverRotation,
@@ -91,8 +91,11 @@ export const usePlayerStore = defineStore('player', {
     configurePlayback() {
       const media = useMediaSourceStore()
       if (media.canPlay) {
-        if (this.quality !== null && !media.qualities.some(q => q.id === this.quality))
-          this.quality = null
+        if (this.qualityLevel === null && this.quality != null)
+          this.qualityLevel = media.qualities.find(q => q.id === this.quality)?.level ?? null
+        this.quality = undefined
+        if (this.qualityLevel !== null && !media.qualities.some(q => q.level === this.qualityLevel))
+          this.qualityLevel = null
       }
       else {
         this.playbackRequestId++
@@ -290,8 +293,8 @@ export const usePlayerStore = defineStore('player', {
         if (requestId !== this.playbackRequestId || this.checkSleepTimer())
           return
         player.setSongLoudness(data.loudness)
-        this.currentMediaItems = parseSongMediaResponse(data, mediaSource.playableIds)
-        this.availableQualities = new Set(this.currentMediaItems.map(i => i.quality))
+        this.currentMediaItems = parseSongMediaResponse(data, mediaSource.playableById)
+        this.availableQualities = new Set(this.currentMediaItems.map(i => i.level))
       }
       catch (error) {
         if (requestId !== this.playbackRequestId)
@@ -305,7 +308,7 @@ export const usePlayerStore = defineStore('player', {
       }
 
       const target = this.targetQuality
-      const urls = target === null ? [] : selectMediaUrlsWithSource(this.currentMediaItems, target, preferredSource, mediaSource.qualities.map(q => q.id))
+      const urls = target === null ? [] : selectMediaUrlsWithSource(this.currentMediaItems, target, preferredSource)
       if (urls.length === 0) {
         this.isPlaying = false
         this.isLoading = false
@@ -531,9 +534,9 @@ export const usePlayerStore = defineStore('player', {
 
     async switchQuality(q: AudioQuality) {
       const media = useMediaSourceStore()
-      if (!media.canPlay || !media.playableIds.has(q) || q === this.quality)
+      if (!media.canPlay || !media.qualityOptions.some(o => o.value === q && media.playableById.has(o.id)) || q === this.qualityLevel)
         return
-      this.quality = q
+      this.qualityLevel = q
 
       const label = media.qualityName(q)
       if (label)
@@ -546,18 +549,18 @@ export const usePlayerStore = defineStore('player', {
       const wasPlaying = this.isPlaying
       const requestId = this.playbackRequestId
 
-      const urls = selectMediaUrlsWithSource(this.currentMediaItems, q, media.effectiveSource, media.qualities.map(q => q.id))
+      const urls = selectMediaUrlsWithSource(this.currentMediaItems, q, media.effectiveSource)
       if (urls.length === 0)
         return
 
       const player = getAudioPlayer()
       await player.loadSong(urls)
-      if (requestId !== this.playbackRequestId || q !== this.quality)
+      if (requestId !== this.playbackRequestId || q !== this.qualityLevel)
         return
 
       const onCanPlay = async () => {
         player.off('canplay', onCanPlay)
-        if (requestId !== this.playbackRequestId || q !== this.quality)
+        if (requestId !== this.playbackRequestId || q !== this.qualityLevel)
           return
         player.seek(savedTime)
         if (wasPlaying && !this.checkSleepTimer()) {

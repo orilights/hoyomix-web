@@ -22,9 +22,9 @@ function regionBadgeClass(region: string) {
   return (color && badgeColors[color]) || 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
 }
 function qualityText(qualities: number[]) {
-  return qualities.map(mediaSource.qualityName).join(' / ')
+  return mediaSource.qualityOptions.filter(q => qualities.includes(q.id)).map(q => q.label).join(' / ')
 }
-const availableQualityOptions = computed(() => mediaSource.qualityOptions.filter(q => mediaSource.playableIds.has(q.value)))
+const availableQualityOptions = computed(() => mediaSource.qualityOptions.filter(q => mediaSource.playableById.has(q.id)))
 </script>
 
 <template>

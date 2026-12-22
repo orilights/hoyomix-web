@@ -29,6 +29,6 @@ export type MediaSourceSelection = 'auto' | string
 export interface SongMediaItem {
   sourceName: string
   region: string
-  quality: AudioQuality
+  level: AudioQuality
   url: string
 }
