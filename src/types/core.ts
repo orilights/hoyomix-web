@@ -98,13 +98,13 @@ export type EditRequestResponse
     | { directApproved?: undefined, id: number, status: string }
 
 export interface ArtistProfile {
+  name: string
   displayAlias: string[]
   description: string
 }
 
 export interface ArtistInfo extends ArtistProfile {
   id: number
-  name: string
   alias: string[]
   isHoyomix: boolean
   isFormerHoyomix: boolean

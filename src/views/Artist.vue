@@ -38,6 +38,10 @@ const artistAlias = computed(() => isError.value && error.value instanceof NotFo
 const { data: aliasMatch, isLoading: isAliasLoading, error: aliasError } = useArtistNameByAliasQuery(artistAlias)
 const isResolvingAlias = computed(() => !!artistAlias.value && !aliasError.value)
 
+function replaceArtistName(name: string) {
+  router.replace({ name: 'ArtistInfo', params: { name }, query: route.query, hash: route.hash })
+}
+
 watch([error, aliasMatch, aliasError], ([infoError, match, resolveError]) => {
   if (!isError.value)
     return
@@ -46,7 +50,7 @@ watch([error, aliasMatch, aliasError], ([infoError, match, resolveError]) => {
     return
   }
   if (match && match.name !== artistName.value) {
-    router.replace({ name: 'ArtistInfo', params: { name: match.name }, query: route.query, hash: route.hash })
+    replaceArtistName(match.name)
   }
   else if (resolveError instanceof NotFoundError || match) {
     router.replace({ path: '/404', query: { errorMessage: infoError.message } })
@@ -153,74 +157,77 @@ onMounted(() => {
     </div>
 
     <div v-else class="flex flex-col lg:flex-row gap-4 mt-4">
-      <div class="w-full lg:w-[400px] shrink-0 h-fit p-4 bg-black/5 dark:bg-white/5 rounded-xl">
-        <div class="pb-4">
-          <div class="flex items-start justify-between gap-2">
-            <div class="font-bold text-2xl break-words min-w-0">
-              {{ artistName }}
+      <div class="contents lg:flex lg:flex-col lg:w-[400px] lg:shrink-0 lg:gap-4">
+        <div class="w-full h-fit p-4 bg-black/5 dark:bg-white/5 rounded-xl">
+          <div class="pb-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-2xl break-words min-w-0">
+                {{ artistName }}
+              </div>
+              <AppButton size="sm" variant="ghost" :aria-label="t('Artist.edit')" :title="t('Artist.edit')" @click="editing = auth.requireLogin()">
+                <LucidePencil class="size-4" />
+              </AppButton>
             </div>
-            <AppButton size="sm" variant="ghost" :aria-label="t('Artist.edit')" :title="t('Artist.edit')" @click="editing = auth.requireLogin()">
-              <LucidePencil class="size-4" />
-            </AppButton>
+            <div v-if="artistInfo?.displayAlias?.length" class="text-sm text-gray-500 dark:text-gray-400 break-words mt-1">
+              {{ artistInfo.displayAlias.join(' / ') }}
+            </div>
+            <div v-if="artistInfo?.isHoyomix || artistInfo?.isFormerHoyomix" class="font-normal text-base text-gray-500 dark:text-gray-400">
+              {{ t(artistInfo?.isFormerHoyomix ? 'Artist.former_hoyomix_member' : 'Artist.hoyomix_member') }}
+            </div>
           </div>
-          <div v-if="artistInfo?.displayAlias?.length" class="text-sm text-gray-500 dark:text-gray-400 break-words mt-1">
-            {{ artistInfo.displayAlias.join(' / ') }}
-          </div>
-          <div v-if="artistInfo?.isHoyomix || artistInfo?.isFormerHoyomix" class="font-normal text-base text-gray-500 dark:text-gray-400">
-            {{ t(artistInfo?.isFormerHoyomix ? 'Artist.former_hoyomix_member' : 'Artist.hoyomix_member') }}
-          </div>
-        </div>
-        <div v-if="artistInfo?.description?.trim()" class="text-sm mb-4">
-          <div
-            id="artist-description" ref="descriptionElement"
-            class="whitespace-pre-wrap break-words leading-6"
-            :class="{ 'detail-description-collapsed': !expanded }"
-          >
-            {{ artistInfo.description }}
-          </div>
-          <button
-            v-if="overflowing" class="text-blue-500 cursor-pointer mt-1" aria-controls="artist-description"
-            :aria-expanded="expanded" @click="expanded = !expanded"
-          >
-            {{ expanded ? t('Album.collapse_description') : t('Album.expand_description') }}
-          </button>
-        </div>
-        <div class="font-bold mt-2 mb-1">
-          {{ t('Artist.projects') }}
-        </div>
-        <div v-if="artistInfo" class="flex flex-col gap-0.5">
-          <button
-            v-for="product in artistProducts" :key="product"
-            class="flex items-center px-2 py-1.5 rounded-lg transition-colors cursor-pointer text-left"
-            :class="selectedProduct === product ? 'bg-black/10 dark:bg-white/10 font-medium' : 'hover:bg-gray-500/15'"
-            @click="selectedProduct = selectedProduct === product ? null : product; selectedRole = null"
-          >
-            <LazyImg
-              class="size-[20px] rounded-lg"
-              :src="getProductIconUrl(product)"
-              :alt="product"
-            />
-            <span class="ml-2 text-sm truncate flex-1">{{ product }}</span>
-            <span class="text-xs text-gray-400 shrink-0 ml-2">{{ productSongCount.get(product) ?? 0 }}</span>
-          </button>
-        </div>
-
-        <template v-if="allRoles.length">
-          <div class="font-bold mt-4 mb-1">
-            {{ t('Artist.roles') }}
-          </div>
-          <div class="flex flex-col gap-0.5">
-            <button
-              v-for="item in allRoles" :key="item.role"
-              class="flex items-center justify-between px-2 py-1.5 rounded-lg transition-colors cursor-pointer text-left"
-              :class="selectedRole === item.role ? 'bg-black/10 dark:bg-white/10 font-medium' : 'hover:bg-gray-500/15'"
-              @click="selectedRole = selectedRole === item.role ? null : item.role"
+          <div v-if="artistInfo?.description?.trim()" class="text-sm mb-4">
+            <div
+              id="artist-description" ref="descriptionElement"
+              class="whitespace-pre-wrap break-words leading-6"
+              :class="{ 'detail-description-collapsed': !expanded }"
             >
-              <span class="text-sm truncate mr-2">{{ item.role }}</span>
-              <span class="text-xs text-gray-400 shrink-0">{{ formatNumber(item.count) }}</span>
+              {{ artistInfo.description }}
+            </div>
+            <button
+              v-if="overflowing" class="text-blue-500 cursor-pointer mt-1" aria-controls="artist-description"
+              :aria-expanded="expanded" @click="expanded = !expanded"
+            >
+              {{ expanded ? t('Album.collapse_description') : t('Album.expand_description') }}
             </button>
           </div>
-        </template>
+          <div class="font-bold mt-2 mb-1">
+            {{ t('Artist.projects') }}
+          </div>
+          <div v-if="artistInfo" class="flex flex-col gap-0.5">
+            <button
+              v-for="product in artistProducts" :key="product"
+              class="flex items-center px-2 py-1.5 rounded-lg transition-colors cursor-pointer text-left"
+              :class="selectedProduct === product ? 'bg-black/10 dark:bg-white/10 font-medium' : 'hover:bg-gray-500/15'"
+              @click="selectedProduct = selectedProduct === product ? null : product; selectedRole = null"
+            >
+              <LazyImg
+                class="size-[20px] rounded-lg"
+                :src="getProductIconUrl(product)"
+                :alt="product"
+              />
+              <span class="ml-2 text-sm truncate flex-1">{{ product }}</span>
+              <span class="text-xs text-gray-400 shrink-0 ml-2">{{ productSongCount.get(product) ?? 0 }}</span>
+            </button>
+          </div>
+
+          <template v-if="allRoles.length">
+            <div class="font-bold mt-4 mb-1">
+              {{ t('Artist.roles') }}
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <button
+                v-for="item in allRoles" :key="item.role"
+                class="flex items-center justify-between px-2 py-1.5 rounded-lg transition-colors cursor-pointer text-left"
+                :class="selectedRole === item.role ? 'bg-black/10 dark:bg-white/10 font-medium' : 'hover:bg-gray-500/15'"
+                @click="selectedRole = selectedRole === item.role ? null : item.role"
+              >
+                <span class="text-sm truncate mr-2">{{ item.role }}</span>
+                <span class="text-xs text-gray-400 shrink-0">{{ formatNumber(item.count) }}</span>
+              </button>
+            </div>
+          </template>
+        </div>
+        <ContributionCard v-if="artistInfo" :id="artistInfo.id" class="order-last" type="artist" />
       </div>
 
       <div class="flex-1 overflow-hidden">
@@ -236,7 +243,7 @@ onMounted(() => {
         </section>
         <ArtistAlbumList v-if="artistInfoResolved" :albums-list="albumsFilteredByYear" :artist-info="artistInfoResolved" :selected-role="selectedRole" :selected-product="selectedProduct" />
       </div>
-      <ArtistProfileEditDialog v-if="artistInfo" v-model="editing" :artist="artistInfo" />
+      <ArtistProfileEditDialog v-if="artistInfo" v-model="editing" :artist="artistInfo" @renamed="replaceArtistName" />
     </div>
   </AsyncFade>
 </template>
