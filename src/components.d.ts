@@ -202,6 +202,7 @@ declare module 'vue' {
     PlaylistCollectionPicker: typeof import('./components/playlist/PlaylistCollectionPicker.vue')['default']
     RadioGroup: typeof import('./components/common/RadioGroup.vue')['default']
     RegionTree: typeof import('./components/map/RegionTree.vue')['default']
+    ResendVerification: typeof import('./components/user/ResendVerification.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SearchModal: typeof import('./components/SearchModal.vue')['default']

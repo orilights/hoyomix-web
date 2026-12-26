@@ -19,6 +19,11 @@ const forgotSuccess = ref(false)
 const showThirdPartyLogin = ref(false)
 
 const loginEmail = ref('')
+const unverifiedEmail = ref('')
+watch(loginEmail, () => {
+  unverifiedEmail.value = ''
+})
+
 const loginPassword = ref('')
 
 const registerName = ref('')
@@ -41,6 +46,7 @@ const errorMsg = useLocalizedText()
 let formRevision = 0
 watch([visible, tab], () => {
   formRevision++
+  unverifiedEmail.value = ''
 }, { flush: 'sync' })
 
 function resetForms() {
@@ -70,12 +76,17 @@ watch(visible, (val) => {
 async function handleLogin() {
   errorMsg.value = ''
   loading.value = true
+  const revision = formRevision
+  const email = loginEmail.value
   const { error } = await authClient.signIn.email({
-    email: loginEmail.value,
+    email,
     password: loginPassword.value,
   })
   loading.value = false
+  if (revision !== formRevision || email !== loginEmail.value)
+    return
   if (error) {
+    unverifiedEmail.value = error.code === 'EMAIL_NOT_VERIFIED' ? email : ''
     errorMsg.value = () => getAuthErrorMessage(error)
     return
   }
@@ -161,12 +172,13 @@ function handleGitHub() {
         </div>
         <div class="text-center">
           <p class="text-gray-600 dark:text-gray-400 text-sm mt-1">
-            {{ t('AuthDialog.a_verification_email_has_been_sent_to') }}<span class="font-medium text-gray-900 dark:text-gray-100">{{ registerEmail }}</span><br>{{ t('AuthDialog.follow_the_link_in_the_email_to_verify_your') }}
+            <span class="break-all font-medium text-gray-900 dark:text-gray-100">{{ registerEmail }}</span><br>{{ t('AuthDialog.follow_the_link_in_the_email_to_verify_your') }}
           </p>
           <p class="text-xs text-gray-400 mt-1">
             {{ t('AuthDialog.if_you_do_not_see_the_email_check_your') }}
           </p>
         </div>
+        <ResendVerification :email="registerEmail" />
         <button
           class="text-sm text-blue-500 hover:text-blue-600 hover:dark:text-blue-400 cursor-pointer transition-colors"
           @click="tab = 'login'; registerSuccess = false"
@@ -252,6 +264,7 @@ function handleGitHub() {
           <p v-if="errorMsg" class="text-sm text-red-500">
             {{ errorMsg }}
           </p>
+          <ResendVerification v-if="unverifiedEmail" :email="unverifiedEmail" />
           <AppButton
             type="submit"
             variant="primary"
