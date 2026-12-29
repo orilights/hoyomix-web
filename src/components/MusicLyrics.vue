@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { LyricProvider } from '@/types/core'
 import { toast } from 'vue-sonner'
 import { useLyricsQuery } from '@/composables/queries'
 import { t } from '@/i18n'
@@ -7,7 +8,7 @@ import { NotFoundError } from '@/utils/fetch'
 import { mergeLyrics } from '@/utils/lyric'
 
 const props = defineProps<{
-  lyricProvider: 'ncm' | 'qq' | null
+  lyricProvider: LyricProvider | null
   lyricSongId: number | null
   hasNcmPlatform: boolean
   hasQqPlatform: boolean
@@ -43,7 +44,7 @@ watch(isLyricsError, (val) => {
 
 <template>
   <div class="bg-black/5 dark:bg-white/5 rounded-xl overflow-hidden p-4">
-    <div class="mb-2">
+    <div v-if="hasNcmPlatform || hasQqPlatform" class="mb-2">
       <div class="flex items-center gap-0.5">
         <button
           class="p-1 rounded transition-colors cursor-pointer"

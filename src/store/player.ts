@@ -680,7 +680,7 @@ export const usePlayerStore = defineStore('player', {
     fetchLyric() {
       const revision = ++this.lyricRequestRevision
       const song = this.currentSong
-      const provider = song?.platforms ? selectLyricProvider(song.platforms, this.lyricsSource) : null
+      const provider = song ? selectLyricProvider(song.platforms, this.lyricsSource) : null
       if (!song || !provider) {
         this.lyricData = ''
         this.lyricTranslation = ''

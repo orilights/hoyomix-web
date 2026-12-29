@@ -1,4 +1,4 @@
-import type { ArtistProfile } from '@/types/core'
+import type { ArtistProfile, LyricProvider } from '@/types/core'
 import type { SongTagSongsParams } from '@/types/song-tag'
 import type { VideoFilter, VideoSource } from '@/types/tag'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -148,7 +148,7 @@ export function useCreditInfoQuery(
 }
 
 export function useLyricsQuery(
-  provider: Ref<'ncm' | 'qq' | null>,
+  provider: Ref<LyricProvider | null>,
   songId: Ref<number | null>,
 ) {
   return useQuery({

@@ -153,9 +153,11 @@ export interface SongListItemInfo {
   platforms: PlatformInfoMap
 }
 
+export type LyricProvider = 'ncm' | 'qq' | 'manual'
+
 export interface SongLyricInfo {
   songId: number
-  provider: 'ncm' | 'qq'
+  provider: LyricProvider
   content: string
   translation: string | null
 }
