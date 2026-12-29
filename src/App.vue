@@ -3,7 +3,8 @@ import type { OverlayScrollbars, PartialOptions } from 'overlayscrollbars'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useEventListener, useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { toast, Toaster } from 'vue-sonner'
-import { useAlbumFavoritesQuery, useAlbumListQuery, useAppConfigQuery } from '@/composables/queries'
+import { useAlbumFavoritesQuery, useAlbumListQuery, useAppConfigQuery, useListeningSync } from '@/composables/queries'
+
 import { completePageRender, setPageScrollElement, updatePageScroll } from '@/composables/usePageScroll'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
@@ -51,6 +52,8 @@ const {
   isFetching: isAppConfigFetching,
   refetch: refetchAppConfig,
 } = useAppConfigQuery()
+
+useListeningSync(() => !isAppConfigError.value && appConfigData.value?.features?.playStats === true)
 
 // 已有可用数据时，后台刷新不遮挡页面；首次加载须等待两项基础数据都就绪。
 const initialDataReady = computed(() => albumListData.value !== undefined && appConfigData.value !== undefined)

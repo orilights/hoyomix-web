@@ -214,6 +214,7 @@ declare module 'vue' {
     SettingsAudio: typeof import('./components/settings/SettingsAudio.vue')['default']
     SettingsLyrics: typeof import('./components/settings/SettingsLyrics.vue')['default']
     SettingsPlayer: typeof import('./components/settings/SettingsPlayer.vue')['default']
+    SettingsPrivacy: typeof import('./components/settings/SettingsPrivacy.vue')['default']
     SongAnalysisCard: typeof import('./components/SongAnalysisCard.vue')['default']
     SongAnalysisKeywords: typeof import('./components/SongAnalysisKeywords.vue')['default']
     SongAnalysisTimeline: typeof import('./components/SongAnalysisTimeline.vue')['default']

@@ -1,5 +1,6 @@
 export * from './queries/community'
 export * from './queries/discovery'
+export * from './queries/listening'
 export * from './queries/misc'
 export * from './queries/music'
 export * from './queries/playlist'

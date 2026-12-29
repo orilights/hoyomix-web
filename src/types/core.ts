@@ -210,6 +210,7 @@ export interface QualityConfig {
 }
 
 export interface AppConfigResponse {
+  features?: { playStats?: boolean }
   qualities: QualityConfig[]
   defaultQualityLevel: number | null
   regions: { value: string, names: AudioNames, color: string }[]

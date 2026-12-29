@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import { getLyricsApi, getSongMediaApi } from '@/api/music'
 import { defaultLyricsDisplay } from '@/constants'
 import { t } from '@/i18n'
+import * as listening from '@/utils/listening'
 import { selectLyricProvider } from '@/utils/lyric'
 import { clearMediaSession, configureMediaSession, setMediaPlaybackState, setMediaPosition, updateMediaSession } from '@/utils/media-session'
 import { getAudioPlayer } from '@/utils/player'
@@ -203,7 +204,10 @@ export const usePlayerStore = defineStore('player', {
       player.on('ended', () => {
         this.onSongEnded()
       })
-      player.on('error', () => this.handlePlaybackError())
+      player.on('error', () => {
+        listening.finish('failed')
+        return this.handlePlaybackError()
+      })
     },
 
     handlePlaybackError() {
@@ -246,7 +250,7 @@ export const usePlayerStore = defineStore('player', {
       }
     },
 
-    async playSong(index: number, countTransition = true, historyIndex?: number) {
+    async playSong(index: number, countTransition = true, historyIndex?: number, reload = false) {
       if (!this.playbackReady())
         return
       if (index < 0 || index >= this.playlist.length)
@@ -258,6 +262,7 @@ export const usePlayerStore = defineStore('player', {
 
       this.syncShuffleState()
       const song = this.playlist[index]
+      listening.begin(song, reload)
       if (historyIndex !== undefined) {
         this.shuffleState.cursor = historyIndex
       }
@@ -294,6 +299,7 @@ export const usePlayerStore = defineStore('player', {
           return
         player.setSongLoudness(data.loudness)
         this.currentMediaItems = parseSongMediaResponse(data, mediaSource.playableById)
+        listening.media(this.currentMediaItems)
         this.availableQualities = new Set(this.currentMediaItems.map(i => i.level))
       }
       catch (error) {
@@ -303,6 +309,7 @@ export const usePlayerStore = defineStore('player', {
         this.availableQualities = new Set()
         this.isPlaying = false
         this.isLoading = false
+        listening.finish('failed')
         toast.error(t('player.failed_to_load_song', { p0: error instanceof Error ? error.message : t('App.unknown_error') }))
         return
       }
@@ -310,6 +317,7 @@ export const usePlayerStore = defineStore('player', {
       const target = this.targetQuality
       const urls = target === null ? [] : selectMediaUrlsWithSource(this.currentMediaItems, target, preferredSource)
       if (urls.length === 0) {
+        listening.finish('failed')
         this.isPlaying = false
         this.isLoading = false
         toast.error(t('player.no_audio_available_for_this_song'))
@@ -319,7 +327,14 @@ export const usePlayerStore = defineStore('player', {
       await player.loadSong(urls)
       if (requestId !== this.playbackRequestId || this.checkSleepTimer())
         return
-      await player.play()
+      try {
+        await player.play()
+      }
+      catch (error) {
+        if (requestId === this.playbackRequestId && !player.retrying)
+          listening.finish('failed')
+        throw error
+      }
       if (requestId === this.playbackRequestId && this.enableMediaSession)
         updateMediaSession(song)
     },
@@ -498,6 +513,7 @@ export const usePlayerStore = defineStore('player', {
     },
 
     clearPlaylist() {
+      listening.finish()
       if (this.sleepTimer.status === 'waiting')
         this.completeSleepTimer()
       this.playbackRequestId++
@@ -576,7 +592,7 @@ export const usePlayerStore = defineStore('player', {
       if (!this.currentSong)
         return
       const wasPlaying = this.isPlaying
-      await this.playSong(this.currentIndex, false)
+      await this.playSong(this.currentIndex, false, undefined, true)
       if (!wasPlaying) {
         getAudioPlayer().pause()
       }
