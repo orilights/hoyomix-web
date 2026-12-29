@@ -60,9 +60,18 @@ const hasDuet = computed(() => duetSides.value.includes('right'))
 const scrollRanges = computed(() => parsedLyrics.value.map(line => line.wordLine
   ? { ...wordLyricActiveRange(line.wordLine), backgroundOf: line.wordLine.backgroundOf }
   : { start: (line.time ?? 0) * 1000, end: (line.time ?? 0) * 1000, backgroundOf: null }))
-const scrollLineIndex = computed(() => wordMode.value
-  ? wordLyricScrollIndex(scrollRanges.value, player.currentTime + lyricsOffset.value)
-  : currentLineIndex.value >= 0 ? currentLineIndex.value : parsedLyrics.value.findIndex(line => line.time !== null && !!line.text))
+const scrollLineIndex = computed(() => {
+  if (wordMode.value)
+    return wordLyricScrollIndex(scrollRanges.value, player.currentTime + lyricsOffset.value)
+
+  // 空时间行只结束高亮。间奏、尾奏仍定位到上一句，前奏定位到第一句。
+  const lines = parsedLyrics.value
+  for (let i = currentLineIndex.value; i >= 0; i--) {
+    if (lines[i]?.text)
+      return i
+  }
+  return lines.findIndex(line => line.time !== null && !!line.text)
+})
 const { reducedMotion } = useWordLyricAnimation(lyricContainer, wordMode)
 const lyricLines = useTemplateRef<HTMLElement>('lyricLines')
 
