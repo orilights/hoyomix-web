@@ -7,10 +7,12 @@ import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
 
 const props = defineProps<{ artist: ArtistInfo }>()
+const emit = defineEmits<{ renamed: [name: string] }>()
 const visible = defineModel<boolean>({ required: true })
 const auth = useAuthStore()
 const { pendingRequest, checking, blocked, checkError, retryCheck, checkBeforeSubmit } = usePendingEditRequest('artist', computed(() => props.artist.id), visible)
 const mutation = useArtistProfileMutation()
+const nameInput = ref('')
 const aliases = ref<string[]>([])
 const input = ref('')
 const description = ref('')
@@ -21,6 +23,7 @@ watch(visible, (open) => {
   if (!open)
     return
   original.value = props.artist
+  nameInput.value = props.artist.name
   aliases.value = [...props.artist.displayAlias]
   description.value = props.artist.description
   input.value = ''
@@ -41,6 +44,8 @@ function move(index: number, offset: number) {
 
 const changes = computed(() => {
   const result: Partial<ArtistProfile> = {}
+  if (nameInput.value.trim() !== original.value?.name)
+    result.name = nameInput.value.trim()
   const next = [...new Set([...aliases.value, input.value.trim()].filter(Boolean))]
   if (JSON.stringify(next) !== JSON.stringify(original.value?.displayAlias))
     result.displayAlias = next
@@ -49,20 +54,25 @@ const changes = computed(() => {
   return result
 })
 
+const canSubmit = computed(() => !submitting.value && !blocked.value && !!nameInput.value.trim() && Object.keys(changes.value).length > 0)
+
 async function submit() {
-  if (submitting.value || blocked.value || !Object.keys(changes.value).length)
+  if (!canSubmit.value)
     return
   const { id, name } = props.artist
+  const patch = changes.value
   const userId = auth.user?.id
   submitting.value = true
   try {
     if (!await checkBeforeSubmit())
       return
-    const result = await mutation.mutateAsync({ id, name, changes: changes.value })
+    const result = await mutation.mutateAsync({ id, name, changes: patch })
     if (props.artist.id !== id || auth.user?.id !== userId)
       return
     toast.success(result.directApproved ? t('Artist.updated') : t('SongCreditsEditDialog.request_submitted_for_review'))
     visible.value = false
+    if (result.directApproved && patch.name)
+      emit('renamed', patch.name)
   }
   catch (error) {
     if (props.artist.id !== id || auth.user?.id !== userId)
@@ -84,6 +94,11 @@ async function submit() {
     <div class="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
       <PendingEditRequestNotice :pending-request="pendingRequest" :checking="checking" :check-error="checkError" @retry="retryCheck()" />
       <fieldset :disabled="submitting" class="space-y-3 min-w-0">
+        <label class="block text-sm font-medium" for="artist-name">{{ t('Artist.name') }}</label>
+        <input
+          id="artist-name" v-model="nameInput" required
+          class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm"
+        >
         <label class="text-sm font-medium" for="artist-alias">{{ t('Artist.display_alias') }}</label>
         <div v-if="aliases.length" class="flex flex-wrap gap-2">
           <div v-for="(alias, index) in aliases" :key="alias" class="flex items-center max-w-full text-sm bg-black/5 dark:bg-white/10 rounded-lg pl-2">
@@ -118,7 +133,7 @@ async function submit() {
         <AppButton type="button" @click="visible = false">
           {{ t('AlbumPickerDialog.cancel') }}
         </AppButton>
-        <AppButton type="button" variant="primary" :disabled="submitting || blocked || !Object.keys(changes).length" @click="submit">
+        <AppButton type="button" variant="primary" :disabled="!canSubmit" @click="submit">
           {{ submitting ? t('SongCreditsEditDialog.submitting') : t('SongCreditsEditDialog.submit_request') }}
         </AppButton>
       </div>

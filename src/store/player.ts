@@ -3,13 +3,14 @@ import type { SleepTimerPreferences } from '@/utils/sleep-timer'
 import { defineStore } from 'pinia'
 import { toast } from 'vue-sonner'
 import { getLyricsApi, getSongMediaApi } from '@/api/music'
-import { audioQualityOptions, defaultLyricsDisplay } from '@/constants'
+import { defaultLyricsDisplay } from '@/constants'
 import { t } from '@/i18n'
+import * as listening from '@/utils/listening'
 import { selectLyricProvider } from '@/utils/lyric'
 import { clearMediaSession, configureMediaSession, setMediaPlaybackState, setMediaPosition, updateMediaSession } from '@/utils/media-session'
 import { getAudioPlayer } from '@/utils/player'
 import { adjacentSong, indexAfterMove, nextInsertion } from '@/utils/player-queue'
-import { getAvailableQualities, parseSongMediaResponse, selectMediaUrlsWithSource } from '@/utils/player-utils'
+import { parseSongMediaResponse, selectMediaUrlsWithSource } from '@/utils/player-utils'
 import { queryClient } from '@/utils/query-client'
 import { createShuffleState, getShuffleNextId, getShufflePrevId, normalizeShuffleState, queueShuffleNext, recordShuffleSong } from '@/utils/shuffle'
 import { checkSleepTimer, consumeSleepTimerSong, startSleepTimer as createRunningSleepTimer, createSleepTimerState, normalizeSleepTimerPreferences } from '@/utils/sleep-timer'
@@ -48,6 +49,10 @@ export const usePlayerStore = defineStore('player', {
   }),
 
   getters: {
+    targetQuality: (state) => {
+      const media = useMediaSourceStore()
+      return media.qualities.some(q => q.level === state.qualityLevel) ? state.qualityLevel : media.defaultQualityLevel
+    },
     spectrumActive: state => state.enableAudioContext && state.showSpectrum,
     effectiveCoverRotation: state => state.fullscreenCoverShape === 'vinyl' || state.fullscreenCoverRotation,
     effectiveCoverBorder: state => state.fullscreenCoverShape !== 'vinyl' && state.fullscreenCoverBorder,
@@ -78,6 +83,32 @@ export const usePlayerStore = defineStore('player', {
   },
 
   actions: {
+    playbackReady() {
+      if (useMediaSourceStore().canPlay)
+        return true
+      toast.error(t('App.audio_unavailable'), { id: 'audio-unavailable' })
+      return false
+    },
+    configurePlayback() {
+      const media = useMediaSourceStore()
+      if (media.canPlay) {
+        if (this.qualityLevel === null && this.quality != null)
+          this.qualityLevel = media.qualities.find(q => q.id === this.quality)?.level ?? null
+        this.quality = undefined
+        if (this.qualityLevel !== null && !media.qualities.some(q => q.level === this.qualityLevel))
+          this.qualityLevel = null
+      }
+      else {
+        this.playbackRequestId++
+        getAudioPlayer().resetSource()
+        this.currentMediaItems = []
+        this.availableQualities.clear()
+        this.isPlaying = false
+        this.isLoading = false
+        clearMediaSession()
+      }
+      this.setMediaSessionEnabled(this.enableMediaSession)
+    },
     restorePlayerState() {
       this.syncShuffleState()
       normalizePlayerPreferences(this)
@@ -173,7 +204,10 @@ export const usePlayerStore = defineStore('player', {
       player.on('ended', () => {
         this.onSongEnded()
       })
-      player.on('error', () => this.handlePlaybackError())
+      player.on('error', () => {
+        listening.finish('failed')
+        return this.handlePlaybackError()
+      })
     },
 
     handlePlaybackError() {
@@ -216,7 +250,9 @@ export const usePlayerStore = defineStore('player', {
       }
     },
 
-    async playSong(index: number, countTransition = true, historyIndex?: number) {
+    async playSong(index: number, countTransition = true, historyIndex?: number, reload = false) {
+      if (!this.playbackReady())
+        return
       if (index < 0 || index >= this.playlist.length)
         return
       if (this.checkSleepTimer())
@@ -226,6 +262,7 @@ export const usePlayerStore = defineStore('player', {
 
       this.syncShuffleState()
       const song = this.playlist[index]
+      listening.begin(song, reload)
       if (historyIndex !== undefined) {
         this.shuffleState.cursor = historyIndex
       }
@@ -261,8 +298,9 @@ export const usePlayerStore = defineStore('player', {
         if (requestId !== this.playbackRequestId || this.checkSleepTimer())
           return
         player.setSongLoudness(data.loudness)
-        this.currentMediaItems = parseSongMediaResponse(data)
-        this.availableQualities = getAvailableQualities(this.currentMediaItems)
+        this.currentMediaItems = parseSongMediaResponse(data, mediaSource.playableById)
+        listening.media(this.currentMediaItems)
+        this.availableQualities = new Set(this.currentMediaItems.map(i => i.level))
       }
       catch (error) {
         if (requestId !== this.playbackRequestId)
@@ -271,12 +309,15 @@ export const usePlayerStore = defineStore('player', {
         this.availableQualities = new Set()
         this.isPlaying = false
         this.isLoading = false
+        listening.finish('failed')
         toast.error(t('player.failed_to_load_song', { p0: error instanceof Error ? error.message : t('App.unknown_error') }))
         return
       }
 
-      const urls = selectMediaUrlsWithSource(this.currentMediaItems, this.quality, preferredSource)
+      const target = this.targetQuality
+      const urls = target === null ? [] : selectMediaUrlsWithSource(this.currentMediaItems, target, preferredSource)
       if (urls.length === 0) {
+        listening.finish('failed')
         this.isPlaying = false
         this.isLoading = false
         toast.error(t('player.no_audio_available_for_this_song'))
@@ -286,12 +327,21 @@ export const usePlayerStore = defineStore('player', {
       await player.loadSong(urls)
       if (requestId !== this.playbackRequestId || this.checkSleepTimer())
         return
-      await player.play()
+      try {
+        await player.play()
+      }
+      catch (error) {
+        if (requestId === this.playbackRequestId && !player.retrying)
+          listening.finish('failed')
+        throw error
+      }
       if (requestId === this.playbackRequestId && this.enableMediaSession)
         updateMediaSession(song)
     },
 
     async togglePlay() {
+      if (!this.playbackReady())
+        return
       if (this.checkSleepTimer())
         return
       if (this.isLoading) {
@@ -325,6 +375,8 @@ export const usePlayerStore = defineStore('player', {
     },
 
     async playAdjacent(direction: -1 | 1, countTransition: boolean) {
+      if (!this.playbackReady())
+        return
       if (!this.playlist.length)
         return
       if (this.playMode === 'shuffle')
@@ -345,6 +397,8 @@ export const usePlayerStore = defineStore('player', {
     },
 
     async replacePlaylist(items: PlaylistItem[], startIndex?: number) {
+      if (!this.playbackReady())
+        return
       if (!items.length) {
         this.clearPlaylist()
         return
@@ -398,6 +452,8 @@ export const usePlayerStore = defineStore('player', {
     },
 
     async insertNextAndPlay(item: PlaylistItem) {
+      if (!this.playbackReady())
+        return
       if (this.currentSong?.songId === item.songId) {
         await this.playSong(this.currentIndex)
         return
@@ -457,6 +513,7 @@ export const usePlayerStore = defineStore('player', {
     },
 
     clearPlaylist() {
+      listening.finish()
       if (this.sleepTimer.status === 'waiting')
         this.completeSleepTimer()
       this.playbackRequestId++
@@ -492,11 +549,12 @@ export const usePlayerStore = defineStore('player', {
     },
 
     async switchQuality(q: AudioQuality) {
-      if (q === this.quality)
+      const media = useMediaSourceStore()
+      if (!media.canPlay || !media.qualityOptions.some(o => o.value === q && media.playableById.has(o.id)) || q === this.qualityLevel)
         return
-      this.quality = q
+      this.qualityLevel = q
 
-      const label = audioQualityOptions.find(o => o.value === q)?.label ?? ''
+      const label = media.qualityName(q)
       if (label)
         toast.success(t('player.switched_to_audio_quality', { p0: label }))
 
@@ -507,18 +565,18 @@ export const usePlayerStore = defineStore('player', {
       const wasPlaying = this.isPlaying
       const requestId = this.playbackRequestId
 
-      const urls = selectMediaUrlsWithSource(this.currentMediaItems, q, useMediaSourceStore().effectiveSource)
+      const urls = selectMediaUrlsWithSource(this.currentMediaItems, q, media.effectiveSource)
       if (urls.length === 0)
         return
 
       const player = getAudioPlayer()
       await player.loadSong(urls)
-      if (requestId !== this.playbackRequestId || q !== this.quality)
+      if (requestId !== this.playbackRequestId || q !== this.qualityLevel)
         return
 
       const onCanPlay = async () => {
         player.off('canplay', onCanPlay)
-        if (requestId !== this.playbackRequestId || q !== this.quality)
+        if (requestId !== this.playbackRequestId || q !== this.qualityLevel)
           return
         player.seek(savedTime)
         if (wasPlaying && !this.checkSleepTimer()) {
@@ -529,10 +587,12 @@ export const usePlayerStore = defineStore('player', {
     },
 
     async reloadCurrentSong() {
+      if (!this.playbackReady())
+        return
       if (!this.currentSong)
         return
       const wasPlaying = this.isPlaying
-      await this.playSong(this.currentIndex, false)
+      await this.playSong(this.currentIndex, false, undefined, true)
       if (!wasPlaying) {
         getAudioPlayer().pause()
       }
@@ -588,7 +648,7 @@ export const usePlayerStore = defineStore('player', {
 
     setMediaSessionEnabled(enabled: boolean) {
       this.enableMediaSession = enabled
-      configureMediaSession(enabled ? this : null)
+      configureMediaSession(enabled && useMediaSourceStore().canPlay ? this : null)
     },
 
     setNormalization(enabled: boolean) {
@@ -620,7 +680,7 @@ export const usePlayerStore = defineStore('player', {
     fetchLyric() {
       const revision = ++this.lyricRequestRevision
       const song = this.currentSong
-      const provider = song?.platforms ? selectLyricProvider(song.platforms, this.lyricsSource) : null
+      const provider = song ? selectLyricProvider(song.platforms, this.lyricsSource) : null
       if (!song || !provider) {
         this.lyricData = ''
         this.lyricTranslation = ''

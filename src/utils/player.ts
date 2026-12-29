@@ -1,6 +1,7 @@
 import type { AudioEffectsSettings } from './audio-effects'
 import type { SongLoudness } from '@/types/core'
 import { createEffects } from './audio-effects'
+import { attempt, finish, observeAudio } from './listening'
 
 export const normalizationLimits = {
   targetLufs: -18,
@@ -148,6 +149,7 @@ class AudioPlayer {
   }
 
   private bindAudioEvents() {
+    observeAudio(this.audio, this.audioEvents.signal)
     const listen = (event: keyof HTMLMediaElementEventMap, callback: () => void) => {
       this.audio.addEventListener(event, callback, { signal: this.audioEvents.signal })
     }
@@ -197,8 +199,12 @@ class AudioPlayer {
         // 自动重试播放：等新 URL 可播放后自动调用 play()
         const onCanPlay = () => {
           this.audio.removeEventListener('canplay', onCanPlay)
-          if (revision === this.playRevision)
-            this.play().catch(() => {})
+          if (revision === this.playRevision) {
+            this.play().catch(() => {
+              if (revision === this.playRevision && !this.audio.error)
+                finish('failed')
+            })
+          }
         }
         listen('canplay', onCanPlay)
       }
@@ -216,6 +222,7 @@ class AudioPlayer {
   }
 
   private async loadUrl(url: string) {
+    attempt(url)
     this.emit('loading', true)
 
     this.effects?.clearReverb()
@@ -238,6 +245,10 @@ class AudioPlayer {
     if (revision === this.playRevision && urls.length > 0) {
       await this.loadUrl(urls[0])
     }
+  }
+
+  get retrying() {
+    return this.urlIndex > 0 && !this.audio.error
   }
 
   async play() {

@@ -1,4 +1,5 @@
 import type { ContributionRankingPeriod, MapSongsParams, MapSongsSort, RankingPeriod } from '@/types/core'
+import type { EditResourceType } from '@/types/edit-request'
 import type { SearchType } from '@/types/search'
 import type { SongFilterParams } from '@/types/song-filter'
 import { useMutation, useQuery } from '@tanstack/vue-query'
@@ -67,7 +68,7 @@ export function useMapPlaybackQuery() {
   })
 }
 
-export function useContributionsQuery(id: Ref<number | null>, type: Ref<'album' | 'song'>) {
+export function useContributionsQuery(id: Ref<number | null>, type: Ref<EditResourceType>) {
   return useQuery({
     queryKey: computed(() => ['contributions', type.value, id.value]),
     queryFn: () => getContributionsApi(id.value!, type.value),

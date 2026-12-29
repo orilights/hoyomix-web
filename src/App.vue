@@ -3,7 +3,8 @@ import type { OverlayScrollbars, PartialOptions } from 'overlayscrollbars'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useEventListener, useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { toast, Toaster } from 'vue-sonner'
-import { useAlbumFavoritesQuery, useAlbumListQuery, useAppConfigQuery } from '@/composables/queries'
+import { useAlbumFavoritesQuery, useAlbumListQuery, useAppConfigQuery, useListeningSync } from '@/composables/queries'
+
 import { completePageRender, setPageScrollElement, updatePageScroll } from '@/composables/usePageScroll'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
@@ -51,6 +52,8 @@ const {
   isFetching: isAppConfigFetching,
   refetch: refetchAppConfig,
 } = useAppConfigQuery()
+
+useListeningSync(() => !isAppConfigError.value && appConfigData.value?.features?.playStats === true)
 
 // 已有可用数据时，后台刷新不遮挡页面；首次加载须等待两项基础数据都就绪。
 const initialDataReady = computed(() => albumListData.value !== undefined && appConfigData.value !== undefined)
@@ -109,7 +112,8 @@ watch(appConfigData, (data) => {
   if (!data)
     return
   store.setAppConfig(data)
-  mediaSource.fetchAndConfigure(data.sources)
+  mediaSource.configure(data)
+  player.configurePlayback()
 }, { immediate: true })
 
 watch(isAlbumListError, (val) => {
@@ -156,7 +160,7 @@ function onPageScrollDestroyed() {
 }
 
 watch(() => mediaSource.selectedSource, () => {
-  if (!isLoading.value)
+  if (mediaSource.canPlay && player.currentMediaItems.length && !isLoading.value)
     player.reloadCurrentSong()
 })
 
@@ -201,6 +205,12 @@ onUnmounted(() => {
       </AsyncFade>
     </div>
     <div v-else class="app-page-content relative px-4 md:px-16 xl:px-8 pt-6 pb-7">
+      <div v-if="!mediaSource.canPlay" role="status" class="flex items-center justify-center gap-3 mb-4 text-sm">
+        {{ t('App.audio_unavailable') }}
+        <AppButton size="sm" :disabled="isAppConfigFetching" @click="refetchAppConfig()">
+          {{ t('App.retry') }}
+        </AppButton>
+      </div>
       <router-view v-slot="{ Component }">
         <!-- enter 时新页面已插入 DOM 且仍透明，滚动应在淡入开始前恢复。 -->
         <Transition name="page-fade" mode="out-in" appear @enter="completePageRender">

@@ -8,6 +8,7 @@ import { usePageSeo } from '@/composables/usePageSeo'
 import { appGithubRepoUrl, appVersion, getAppDescription } from '@/constants'
 import { t } from '@/i18n'
 import { useMainStore } from '@/store/main'
+import { playStatsEnabled } from '@/utils/listening-queue'
 import { formatDateTime } from '@/utils/time'
 
 const store = useMainStore()
@@ -38,6 +39,7 @@ const settingsSections = computed(() => [
   { id: 'settings-lyrics', label: t('Settings.lyrics') },
   { id: 'settings-player', label: t('Settings.player') },
   { id: 'settings-account', label: t('Settings.account') },
+  ...(playStatsEnabled.value ? [{ id: 'settings-privacy', label: t('Privacy.title') }] : []),
   { id: 'settings-cache', label: t('Settings.cache') },
   { id: 'settings-about', label: t('Settings.about') },
   { id: 'settings-changelog', label: t('Settings.changelog') },
@@ -51,7 +53,7 @@ function updateActiveSection() {
   activeSection.value = visible.at(-1)?.id ?? settingsSections.value[0].id
 }
 
-watch(scrollY, updateActiveSection, { flush: 'post' })
+watch([scrollY, playStatsEnabled], updateActiveSection, { flush: 'post' })
 
 const { data: changelogData, isLoading: isChangelogLoading, isError: isChangelogError, error: changelogError } = useChangelogQuery()
 
@@ -98,6 +100,7 @@ onMounted(() => {
       <SettingsLyrics />
       <SettingsPlayer />
       <SettingsAccount />
+      <SettingsPrivacy v-if="playStatsEnabled" />
 
       <section id="settings-cache" class="scroll-mt-32 grid gap-4 border-t border-gray-200 dark:border-gray-700 py-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8" aria-labelledby="settings-cache-heading">
         <h2 id="settings-cache-heading" class="font-bold text-xl">

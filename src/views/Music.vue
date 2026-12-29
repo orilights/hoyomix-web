@@ -75,7 +75,7 @@ const musicInfo = computed<SongListItemInfo | null>(() => {
 })
 
 const lyricProvider = computed(() => {
-  return musicInfo.value?.platforms ? selectLyricProvider(musicInfo.value.platforms, lyricsSource.value) : null
+  return musicInfo.value ? selectLyricProvider(musicInfo.value.platforms, lyricsSource.value) : null
 })
 const lyricSongId = computed(() => musicInfo.value?.id ?? null)
 

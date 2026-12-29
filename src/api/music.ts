@@ -1,6 +1,6 @@
-import type { AlbumInfo, AlbumListItemInfo, AppConfigResponse, ArtistInfo, ArtistOverviewItem, ArtistProfile, ArtistTypeInfo, ContributionInfo, ContributionRankingPeriod, ContributionRankingResponse, EditRequestResponse, MapSongsParams, MapSongsResponse, MapSongsSort, MapTreeNode, PlaylistCollectionDetail, PlaylistCollectionFields, PlaylistCollectionSummary, PlaylistCollectionUpdate, PlaylistCreateData, PlaylistDetail, PlaylistListItem, PlaylistListResponse, PlaylistReview, PlaylistSongItem, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod, RankingResponse, SongCreditsChange, SongInfo, SongInfoChange, SongLyricInfo, SongMapsChange, SongMediaResponse, SongTagsChange } from '@/types/core'
+import type { AlbumInfo, AlbumListItemInfo, AppConfigResponse, ArtistInfo, ArtistOverviewItem, ArtistProfile, ArtistTypeInfo, ContributionInfo, ContributionRankingPeriod, ContributionRankingResponse, EditRequestResponse, LyricProvider, MapSongsParams, MapSongsResponse, MapSongsSort, MapTreeNode, PlaylistCollectionDetail, PlaylistCollectionFields, PlaylistCollectionSummary, PlaylistCollectionUpdate, PlaylistCreateData, PlaylistDetail, PlaylistListItem, PlaylistListResponse, PlaylistReview, PlaylistSongItem, PlaylistsQueryParams, RandomPlaylistParams, RankingPeriod, RankingResponse, SongCreditsChange, SongInfo, SongInfoChange, SongLyricInfo, SongMapsChange, SongMediaResponse, SongTagsChange } from '@/types/core'
 
-import type { EditRequestDetail, EditRequestList, EditRequestParams } from '@/types/edit-request'
+import type { EditRequestDetail, EditRequestList, EditRequestParams, EditResourceType } from '@/types/edit-request'
 
 import type { SearchPageResponse, SearchResponse, SearchType } from '@/types/search'
 
@@ -140,7 +140,7 @@ export function getArtistNameByAliasApi(alias: string) {
   return fetchJson<{ name: string }>(`${apiBase}/artists/resolve-alias?${new URLSearchParams({ alias })}`)
 }
 
-export function getLyricsApi(provider: 'qq' | 'ncm', songId: number | string) {
+export function getLyricsApi(provider: LyricProvider, songId: number | string) {
   return fetchJson<SongLyricInfo>(`${apiBase}/lyrics?provider=${provider}&songId=${songId}`)
 }
 
@@ -312,8 +312,8 @@ export function getRankingApi(period: RankingPeriod, date?: string, productId?: 
   return fetchJson<RankingResponse>(`${apiBase}/ranking?${params}`)
 }
 
-export function getContributionsApi(id: number, type: 'album' | 'song') {
-  return fetchJson<ContributionInfo>(`${apiBase}/${type === 'album' ? 'albums' : 'songs'}/${id}/contributions`)
+export function getContributionsApi(id: number, type: EditResourceType) {
+  return fetchJson<ContributionInfo>(`${apiBase}/${type}s/${id}/contributions`)
 }
 
 export function getContributionRankingApi(period: ContributionRankingPeriod) {

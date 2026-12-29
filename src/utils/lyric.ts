@@ -1,20 +1,14 @@
-import type { PlatformInfoMap } from '@/types/core'
+import type { LyricProvider, PlatformInfoMap } from '@/types/core'
 import type { WordLyricLine } from '@/types/word-lyrics'
 
-export function selectLyricProvider(platforms: PlatformInfoMap, preferred: 'ncm' | 'qq' = 'ncm'): 'ncm' | 'qq' | null {
-  if (preferred === 'ncm') {
-    if (platforms.ncm)
-      return 'ncm'
-    if (platforms.qq)
-      return 'qq'
-  }
-  else {
-    if (platforms.qq)
-      return 'qq'
-    if (platforms.ncm)
-      return 'ncm'
-  }
-  return null
+export function selectLyricProvider(platforms: PlatformInfoMap | undefined, preferred: 'ncm' | 'qq' = 'ncm'): LyricProvider {
+  if (platforms?.[preferred])
+    return preferred
+  if (platforms?.ncm)
+    return 'ncm'
+  if (platforms?.qq)
+    return 'qq'
+  return 'manual'
 }
 
 export interface LyricLine {

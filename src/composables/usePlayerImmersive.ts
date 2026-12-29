@@ -1,8 +1,15 @@
+import { useHead } from '@unhead/vue'
 import { usePlayerStore } from '@/store/player'
 
 export function usePlayerImmersive(isMobileViewport: Ref<boolean>, panelOpen: Ref<boolean>) {
   const player = usePlayerStore()
   const { isImmersive, immersiveControlsVisible } = storeToRefs(player)
+
+  useHead(() => {
+    const songName = player.isFullscreen && isImmersive.value ? player.currentSong?.songName : undefined
+    return songName ? { titleTemplate: () => songName } : {}
+  })
+
   const paused = computed(() => panelOpen.value || (isMobileViewport.value && player.showPlaylist))
   let immersiveTimer: ReturnType<typeof setTimeout> | null = null
   const IMMERSIVE_HIDE_DELAY = 3000

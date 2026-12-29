@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ContributionInfo } from '@/types/core'
+import type { EditResourceType } from '@/types/edit-request'
 import { useContributionsQuery } from '@/composables/queries'
 import { t } from '@/i18n'
 import { formatContributionTime } from '@/utils/time'
 
-const props = defineProps<{ id: number, type: 'album' | 'song' }>()
+const props = defineProps<{ id: number, type: EditResourceType }>()
 const { data, isLoading, isError, refetch } = useContributionsQuery(
   computed(() => props.id),
   computed(() => props.type),

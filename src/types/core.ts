@@ -98,13 +98,13 @@ export type EditRequestResponse
     | { directApproved?: undefined, id: number, status: string }
 
 export interface ArtistProfile {
+  name: string
   displayAlias: string[]
   description: string
 }
 
 export interface ArtistInfo extends ArtistProfile {
   id: number
-  name: string
   alias: string[]
   isHoyomix: boolean
   isFormerHoyomix: boolean
@@ -153,9 +153,11 @@ export interface SongListItemInfo {
   platforms: PlatformInfoMap
 }
 
+export type LyricProvider = 'ncm' | 'qq' | 'manual'
+
 export interface SongLyricInfo {
   songId: number
-  provider: 'ncm' | 'qq'
+  provider: LyricProvider
   content: string
   translation: string | null
 }
@@ -199,7 +201,21 @@ export interface MediaSourceConfig {
   supportedQualities: number[]
 }
 
+export type AudioNames = Record<'zh-CN' | 'zh-TW' | 'en', string>
+
+export interface QualityConfig {
+  id: number
+  level: number
+  names: AudioNames
+  description: string
+  mimeType: string
+}
+
 export interface AppConfigResponse {
+  features?: { playStats?: boolean }
+  qualities: QualityConfig[]
+  defaultQualityLevel: number | null
+  regions: { value: string, names: AudioNames, color: string }[]
   sources: MediaSourceConfig[]
   products: ProductListItemInfo[]
 }

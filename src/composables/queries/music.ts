@@ -1,4 +1,4 @@
-import type { ArtistProfile } from '@/types/core'
+import type { ArtistProfile, LyricProvider } from '@/types/core'
 import type { SongTagSongsParams } from '@/types/song-tag'
 import type { VideoFilter, VideoSource } from '@/types/tag'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -100,10 +100,18 @@ export function useArtistProfileMutation() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ id, changes }: { id: number, name: string, changes: Partial<ArtistProfile> }) => submitArtistProfileApi(id, changes),
-    onSuccess(result, { id, name }) {
+    onSuccess(result, { id, name, changes }) {
       void client.invalidateQueries({ queryKey: ['editRequests'] })
       if (result.directApproved) {
-        void client.invalidateQueries({ queryKey: ['artistInfo', name] })
+        if (changes.name) {
+          void client.invalidateQueries({ queryKey: ['artistInfo', name], refetchType: 'none' })
+          void client.invalidateQueries({ queryKey: ['artistInfo', changes.name] })
+          for (const key of ['artists', 'artistNameByAlias', 'creditInfo', 'search', 'searchPage'])
+            void client.invalidateQueries({ queryKey: [key] })
+        }
+        else {
+          void client.invalidateQueries({ queryKey: ['artistInfo', name] })
+        }
         void client.invalidateQueries({ queryKey: ['contributions', 'artist', id] })
         void client.invalidateQueries({ queryKey: ['contributionRanking'] })
       }
@@ -140,7 +148,7 @@ export function useCreditInfoQuery(
 }
 
 export function useLyricsQuery(
-  provider: Ref<'ncm' | 'qq' | null>,
+  provider: Ref<LyricProvider | null>,
   songId: Ref<number | null>,
 ) {
   return useQuery({
