@@ -6,7 +6,10 @@ export function useAppConfigQuery() {
   return useQuery({
     queryKey: ['appConfig'],
     queryFn: () => fetchAppConfig(),
-    staleTime: Infinity,
+    refetchInterval: 5 * 60 * 1000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
   })
 }
 

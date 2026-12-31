@@ -53,7 +53,8 @@ const {
   refetch: refetchAppConfig,
 } = useAppConfigQuery()
 
-useListeningSync(() => !isAppConfigError.value && appConfigData.value?.features?.playStats === true)
+// 后台刷新失败时沿用上次成功的配置，避免中断当前歌曲的统计。
+useListeningSync(() => appConfigData.value?.features?.playStats === true)
 
 // 已有可用数据时，后台刷新不遮挡页面；首次加载须等待两项基础数据都就绪。
 const initialDataReady = computed(() => albumListData.value !== undefined && appConfigData.value !== undefined)
