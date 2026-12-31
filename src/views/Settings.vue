@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 import ChangelogContent from '@/components/ChangelogContent.vue'
-import { useChangelogQuery } from '@/composables/queries'
+import { useChangelogQuery, useListeningQuery } from '@/composables/queries'
 import { useImageCache } from '@/composables/useImageCache'
 import { usePageScroll } from '@/composables/usePageScroll'
 import { usePageSeo } from '@/composables/usePageSeo'
 import { appGithubRepoUrl, appVersion, getAppDescription } from '@/constants'
 import { t } from '@/i18n'
+import { useAuthStore } from '@/store/auth'
 import { useMainStore } from '@/store/main'
 import { playStatsEnabled } from '@/utils/listening-queue'
 import { formatDateTime } from '@/utils/time'
 
 const store = useMainStore()
+const auth = useAuthStore()
+const { data: preference, isError: preferenceError, refetch: refreshPreference } = useListeningQuery(true)
+const personal = computed(() => preference.value && preference.value.uid === auth.user?.id ? preference.value : undefined)
+const showPrivacy = computed(() => playStatsEnabled.value || (auth.isLoggedIn && (!!personal.value || preferenceError.value)))
 const { supported: imageCacheSupported, bytes: imageCacheBytes, count: imageCacheCount, busy: imageCacheBusy, error: imageCacheError, update: updateImageCache } = useImageCache()
 const imageCacheSize = computed(() => imageCacheBytes.value === null ? t('Settings.reading') : `${(imageCacheBytes.value / 1024 / 1024).toFixed(2)} MB`)
 
@@ -39,7 +44,7 @@ const settingsSections = computed(() => [
   { id: 'settings-lyrics', label: t('Settings.lyrics') },
   { id: 'settings-player', label: t('Settings.player') },
   { id: 'settings-account', label: t('Settings.account') },
-  ...(playStatsEnabled.value ? [{ id: 'settings-privacy', label: t('Privacy.title') }] : []),
+  ...(showPrivacy.value ? [{ id: 'settings-privacy', label: t('Privacy.title') }] : []),
   { id: 'settings-cache', label: t('Settings.cache') },
   { id: 'settings-about', label: t('Settings.about') },
   { id: 'settings-changelog', label: t('Settings.changelog') },
@@ -53,7 +58,7 @@ function updateActiveSection() {
   activeSection.value = visible.at(-1)?.id ?? settingsSections.value[0].id
 }
 
-watch([scrollY, playStatsEnabled], updateActiveSection, { flush: 'post' })
+watch([scrollY, showPrivacy], updateActiveSection, { flush: 'post' })
 
 const { data: changelogData, isLoading: isChangelogLoading, isError: isChangelogError, error: changelogError } = useChangelogQuery()
 
@@ -100,7 +105,7 @@ onMounted(() => {
       <SettingsLyrics />
       <SettingsPlayer />
       <SettingsAccount />
-      <SettingsPrivacy v-if="playStatsEnabled" />
+      <SettingsPrivacy v-if="showPrivacy" :personal="personal" :is-error="preferenceError" @refresh="refreshPreference()" />
 
       <section id="settings-cache" class="scroll-mt-32 grid gap-4 border-t border-gray-200 dark:border-gray-700 py-6 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8" aria-labelledby="settings-cache-heading">
         <h2 id="settings-cache-heading" class="font-bold text-xl">

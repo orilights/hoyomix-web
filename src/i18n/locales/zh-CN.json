@@ -1,7 +1,8 @@
 {
   "Privacy.title": "隐私与数据",
   "Privacy.plan": "参与用户体验改进计划",
-  "Privacy.planHint": "使用随机标识匿名收集播放行为和体验，仅在当前浏览器生效。",
+  "Privacy.planHint": "使用随机标识分析本浏览器的播放体验和近 90 天的活跃情况。关闭后仍计入全站播放量，已有汇总数据会保留。",
+  "Privacy.paused": "云端播放记录服务已暂停。",
   "Privacy.personal": "云端播放记录",
   "Privacy.personalHint": "记录当前账号的播放记录，用于未来的个人听歌统计和生成年度报告等功能。关闭后将立即永久清除已有记录。",
   "Privacy.clear": "清空云端播放记录",

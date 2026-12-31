@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner'
 import { t } from '@/i18n'
 import { LocalizedError } from '@/i18n/error'
 import { usePlayerStore } from '@/store/player'
+import { playbackSource } from '@/utils/player-utils'
 
 interface PlaybackRequest {
   songId: number
@@ -45,6 +46,7 @@ function choose(behavior: Exclude<SongListPlayBehavior, 'ask'>) {
 
 async function run(behavior: Exclude<SongListPlayBehavior, 'ask'>, request: PlaybackRequest) {
   isBusy.value = true
+  const source = playbackSource()
   const loadingToast = request.loadingMessage ? toast.loading(request.loadingMessage) : null
   try {
     if (behavior === 'replace') {
@@ -52,13 +54,13 @@ async function run(behavior: Exclude<SongListPlayBehavior, 'ask'>, request: Play
       const index = songs.findIndex(song => song.songId === request.songId)
       if (index === -1)
         throw new LocalizedError('SongListPlaybackDialog.the_selected_song_is_no_longer_in_this_list')
-      await player.replacePlaylist([...songs], index)
+      await player.replacePlaylist(songs, index, source)
       toast.success(t('SongListPlaybackDialog.queue_replaced_and_playback_started'))
     }
     else {
       const song = await request.loadSong()
       const wasCurrent = player.currentSong?.songId === song.songId
-      await player.insertNextAndPlay(song)
+      await player.insertNextAndPlay(song, source)
       toast.success(wasCurrent ? t('SongListPlaybackDialog.current_song_restarted') : t('SongListPlaybackDialog.playing_next'))
     }
   }

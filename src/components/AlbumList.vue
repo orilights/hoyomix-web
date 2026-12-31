@@ -7,7 +7,7 @@ import { vRevealCover } from '@/directives/reveal-cover'
 import { formatNumber, t } from '@/i18n'
 import { useMainStore } from '@/store/main'
 import { usePlayerStore } from '@/store/player'
-import { buildPlaylistFromAlbum } from '@/utils/player-utils'
+import { buildPlaylistFromAlbum, playbackSource } from '@/utils/player-utils'
 import { getCoverUrl } from '@/utils/resources'
 import { getPublishDate } from '@/utils/time'
 
@@ -82,9 +82,10 @@ function getAlbumYear(album: AlbumListItemInfo) {
 }
 
 async function playAlbum(albumId: number) {
+  const source = playbackSource()
   try {
     const album = await getAlbumInfoApi(albumId)
-    player.replacePlaylist(buildPlaylistFromAlbum(album))
+    player.replacePlaylist(buildPlaylistFromAlbum(album), undefined, source)
     toast.success(t('AlbumList.queue_replaced'))
   }
   catch (error) {

@@ -1,5 +1,29 @@
 import type { AlbumInfo, PlaylistSongItem, SongListItemInfo, SongMediaResponse } from '@/types/core'
-import type { SongMediaItem } from '@/types/player'
+import type { PlaybackSource, SongMediaItem } from '@/types/player'
+
+// 入队时保存入口，切页、自动续播和恢复队列都不重新推断。
+export function playbackSource(path = location.pathname): PlaybackSource {
+  const [, page, , detail] = path.split('/')
+  if ((page === 'album' || page === 'playlist') && detail === 'music')
+    return 'song'
+  switch (page) {
+    case '': return 'home'
+    case 'albums': return 'album'
+    case 'artists': return 'artist'
+    case 'album':
+    case 'artist':
+    case 'playlist':
+    case 'search':
+    case 'random':
+    case 'ranking':
+    case 'tags':
+    case 'songs':
+    case 'map':
+    case 'product':
+      return page
+    default: return 'other'
+  }
+}
 
 // 媒体接口仍用 ID 关联资源，播放器只使用等级。
 export function parseSongMediaResponse(response: SongMediaResponse, playableById: Map<number, number>): SongMediaItem[] {

@@ -1,7 +1,8 @@
 {
   "Privacy.title": "Privacy and data",
   "Privacy.plan": "Join the experience improvement program",
-  "Privacy.planHint": "Use a random identifier to anonymously collect data on listening behavior and playback quality. This setting applies only to this browser.",
+  "Privacy.planHint": "Use a random ID to measure playback quality and the last 90 days of activity in this browser. Opting out keeps existing aggregate data and still counts plays toward site totals.",
+  "Privacy.paused": "Cloud listening history is temporarily paused.",
   "Privacy.personal": "Cloud listening history",
   "Privacy.personalHint": "Save listening history for this account for future features such as personal listening stats and annual reports. Turning this off immediately and permanently deletes your existing history.",
   "Privacy.clear": "Clear cloud listening history",

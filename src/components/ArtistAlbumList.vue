@@ -9,7 +9,7 @@ import { registerSongList } from '@/composables/useSongLocator'
 import { formatNumber, t } from '@/i18n'
 import { LocalizedError } from '@/i18n/error'
 import { usePlayerStore } from '@/store/player'
-import { buildPlaylistItem } from '@/utils/player-utils'
+import { buildPlaylistItem, playbackSource } from '@/utils/player-utils'
 import { getCoverUrl } from '@/utils/resources'
 import { getPublishDate } from '@/utils/time'
 
@@ -94,6 +94,7 @@ function getAlbumRoles(albumId: number): string[] {
 }
 
 async function playArtistSongsFromAlbum(albumId: number) {
+  const source = playbackSource()
   try {
     const album = await getAlbumInfoApi(albumId)
     const artistSongIds = new Set(
@@ -105,7 +106,7 @@ async function playArtistSongsFromAlbum(albumId: number) {
       return
     }
     const playlist = filteredSongs.map(song => buildPlaylistItem(song, album))
-    player.replacePlaylist(playlist)
+    player.replacePlaylist(playlist, undefined, source)
     toast.success(t('AlbumList.queue_replaced'))
   }
   catch (error) {

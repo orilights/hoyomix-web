@@ -3,15 +3,15 @@ import { preference } from '@/api/listening'
 import { useAuthStore } from '@/store/auth'
 import { account, initQueue, playStatsEnabled } from '@/utils/listening-queue'
 
-export function useListeningQuery() {
+export function useListeningQuery(manage = false) {
   const auth = useAuthStore()
   const query = useQuery({
-    queryKey: computed(() => ['listening', auth.user?.id]),
-    queryFn: preference,
-    enabled: computed(() => playStatsEnabled.value && auth.isLoggedIn),
-    staleTime: 0,
+    queryKey: computed(() => ['listening', auth.user?.id, playStatsEnabled.value] as const),
+    queryFn: ({ queryKey }) => preference(!queryKey[2]),
+    enabled: computed(() => (manage || playStatsEnabled.value) && auth.isLoggedIn),
+    staleTime: 5000,
     gcTime: 0,
-    refetchInterval: 60000,
+    refetchInterval: manage ? false : 60000,
     refetchOnWindowFocus: true,
   })
   return query
@@ -36,7 +36,7 @@ export function useListeningSync(enabled: () => boolean) {
   }, { immediate: true, flush: 'sync' })
   watchEffect(
     () => {
-      account.value = playStatsEnabled.value && q.data.value?.uid === auth.user?.id ? q.data.value : undefined
+      account.value = playStatsEnabled.value && q.data.value && q.data.value.uid === auth.user?.id ? q.data.value : undefined
     },
     { flush: 'sync' },
   )

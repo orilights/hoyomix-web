@@ -171,8 +171,11 @@ export function usePlaylistSorting(
   })
 
   watch(playlist, (val) => {
-    if (val)
-      localSongs.value = [...val.songs]
+    if (val) {
+      localSongs.value = val.type === 'favorites'
+        ? val.songs.map(song => ({ ...song, playbackSource: 'favorites' as const }))
+        : [...val.songs]
+    }
   }, { immediate: true })
 
   return {
