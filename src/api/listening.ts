@@ -6,8 +6,8 @@ export interface Preference {
   version: string
   enabled: boolean
 }
-export function preference() {
-  return fetchJson<Preference>(`${apiBase}/me/listening-settings`)
+export function preference(existingOnly: boolean) {
+  return fetchJson<Preference | null>(`${apiBase}/me/listening-settings${existingOnly ? '?existing=true' : ''}`)
 }
 export function changePreference(version: string, enabled?: boolean) {
   return enabled === undefined

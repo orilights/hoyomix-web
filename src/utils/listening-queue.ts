@@ -104,41 +104,45 @@ export function setParticipation(on: boolean, external = false) {
   if (!on)
     discard('stats/insights')
 }
-let sending = false
-export async function flush() {
-  if (!playStatsEnabled.value || sending)
+// 每个通道各自串行，避免个人偏好就绪时被其他通道的在途请求挡住。
+const sending = new Set<Channel>()
+async function flushChannel(channel: Channel) {
+  if (!playStatsEnabled.value || sending.has(channel))
     return
-  sending = true
-  const blocked = new Set<Channel>()
+  sending.add(channel)
   try {
+    // Map 的迭代器会继续处理等待请求期间追加的快照。
     for (const p of pending.values()) {
       if (!playStatsEnabled.value)
         break
-      if (p.channel === 'me/listens' && !account.value && p.body.at > Date.now() - 86400000)
+      if (p.channel !== channel)
+        continue
+      if (channel === 'me/listens' && !account.value && p.body.at > Date.now() - 86400000)
         continue
       if (!allowed(p)) {
         remove(p.key)
         continue
       }
-      if (blocked.has(p.channel))
-        continue
-      try {
-        const code = await submit(p.channel, p.body)
-        if (code === 409 && p.channel === 'me/listens')
-          window.dispatchEvent(new Event('listening-refresh'))
-        if (code < 300 || [400, 403, 409, 422].includes(code))
-          remove(p.key)
-        else blocked.add(p.channel)
-      }
-      catch {
-        blocked.add(p.channel)
-      }
+      const code = await submit(channel, p.body)
+      if (code === 409 && channel === 'me/listens')
+        window.dispatchEvent(new Event('listening-refresh'))
+      if (code < 300 || [400, 403, 409, 422].includes(code))
+        remove(p.key)
+      else break
     }
   }
+  catch {
+    // 网络异常保留本通道队列，等待重连或定时重试。
+  }
   finally {
-    sending = false
+    sending.delete(channel)
   }
 }
+
+export async function flush() {
+  await Promise.all([flushChannel('stats/plays'), flushChannel('stats/insights'), flushChannel('me/listens')])
+}
+
 export function enqueue<T extends Payload>(channel: Channel, body: T) {
   const packet = { key: `${body.id}-${body.at}`, channel, body }
   if (!playStatsEnabled.value || !allowed(packet))
@@ -150,7 +154,7 @@ export function enqueue<T extends Payload>(channel: Channel, body: T) {
     store()?.put(packet)
   }
   catch {}
-  void flush()
+  void flushChannel(channel)
 }
 export function initQueue(signal: AbortSignal) {
   participating.value = read() !== 'off'
@@ -193,7 +197,7 @@ export function initQueue(signal: AbortSignal) {
     (value, old) => {
       if (value || old)
         discard('me/listens')
-      void flush()
+      void flushChannel('me/listens')
     },
     { flush: 'sync' },
   )

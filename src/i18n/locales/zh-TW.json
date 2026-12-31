@@ -1,7 +1,8 @@
 {
   "Privacy.title": "隱私與資料",
   "Privacy.plan": "參與使用者體驗改善計畫",
-  "Privacy.planHint": "使用隨機識別碼匿名收集播放行為與體驗資料，僅在目前的瀏覽器生效。",
+  "Privacy.planHint": "使用隨機識別碼分析此瀏覽器的播放體驗與近 90 天的活躍情形。關閉後仍計入全站播放量，已有彙整資料會保留。",
+  "Privacy.paused": "雲端播放記錄服務已暫停。",
   "Privacy.personal": "雲端播放記錄",
   "Privacy.personalHint": "儲存目前帳號的播放記錄，供日後統計個人聽歌資料、產生年度報告等功能使用。關閉後將立即永久清除現有記錄。",
   "Privacy.clear": "清空雲端播放記錄",

@@ -316,6 +316,10 @@ class AudioPlayer {
     return this.audio.paused
   }
 
+  get ended(): boolean {
+    return this.audio.ended
+  }
+
   getFrequencyData(): Uint8Array<ArrayBuffer> | null {
     if (!this.analyser || !this.frequencyData)
       return null

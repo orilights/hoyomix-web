@@ -2,7 +2,10 @@ import type { PlatformInfoMap } from './core'
 
 export type PlaylistSongPreview = Pick<PlaylistItem, 'songId' | 'songName'>
 
+export type PlaybackSource = 'album' | 'artist' | 'playlist' | 'search' | 'random' | 'song' | 'favorites' | 'ranking' | 'tags' | 'songs' | 'map' | 'home' | 'product' | 'other'
+
 export interface PlaylistItem {
+  playbackSource?: PlaybackSource
   songId: number
   songName: string
   songDescription: string

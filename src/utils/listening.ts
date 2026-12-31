@@ -15,26 +15,14 @@ function personal() {
     ? { id: randomId(), version: account.value.version, start: Date.now(), ms: 0, validAt: 0 }
     : undefined
 }
-function analysis() {
+function analysis(song: PlaylistItem) {
   const listener = listenerId()
   if (!listener)
     return
-  const path = location.pathname.split('/')[1]
   return {
     listener,
     id: randomId(),
-    source: [
-      'album',
-      'artist',
-      'playlist',
-      'search',
-      'random',
-      'radio',
-      'song',
-      'favorites',
-    ].includes(path)
-      ? path
-      : 'other',
+    source: song.playbackSource ?? 'other',
     client: matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop',
     quality: 0,
     intervals: [] as number[][],
@@ -62,7 +50,7 @@ function create(song: PlaylistItem) {
     playing: false,
     started: false,
     personal: personal(),
-    analysis: analysis(),
+    analysis: analysis(song),
     items: [] as SongMediaItem[],
   }
 }

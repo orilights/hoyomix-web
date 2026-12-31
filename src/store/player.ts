@@ -10,7 +10,7 @@ import { selectLyricProvider } from '@/utils/lyric'
 import { clearMediaSession, configureMediaSession, setMediaPlaybackState, setMediaPosition, updateMediaSession } from '@/utils/media-session'
 import { getAudioPlayer } from '@/utils/player'
 import { adjacentSong, indexAfterMove, nextInsertion } from '@/utils/player-queue'
-import { parseSongMediaResponse, selectMediaUrlsWithSource } from '@/utils/player-utils'
+import { parseSongMediaResponse, playbackSource, selectMediaUrlsWithSource } from '@/utils/player-utils'
 import { queryClient } from '@/utils/query-client'
 import { createShuffleState, getShuffleNextId, getShufflePrevId, normalizeShuffleState, queueShuffleNext, recordShuffleSong } from '@/utils/shuffle'
 import { checkSleepTimer, consumeSleepTimerSong, startSleepTimer as createRunningSleepTimer, createSleepTimerState, normalizeSleepTimerPreferences } from '@/utils/sleep-timer'
@@ -354,7 +354,7 @@ export const usePlayerStore = defineStore('player', {
         player.pause()
       }
       else if (this.currentSong) {
-        if (player.urls.length === 0) {
+        if (player.urls.length === 0 || player.ended) {
           await this.playSong(this.currentIndex)
         }
         else {
@@ -396,7 +396,7 @@ export const usePlayerStore = defineStore('player', {
       await this.playSong(index, false, historyIndex)
     },
 
-    async replacePlaylist(items: PlaylistItem[], startIndex?: number) {
+    async replacePlaylist(items: PlaylistItem[], startIndex?: number, source = playbackSource()) {
       if (!this.playbackReady())
         return
       if (!items.length) {
@@ -408,7 +408,7 @@ export const usePlayerStore = defineStore('player', {
       this.playbackRequestId++
       const avoidFirst = this.playMode === 'shuffle' && startIndex === undefined ? this.currentSong?.songId : undefined
       this.shuffleState = createShuffleState(items.map(song => song.songId), undefined, avoidFirst)
-      this.playlist = items
+      this.playlist = items.map(item => ({ ...item, playbackSource: item.playbackSource ?? source }))
       this.currentIndex = -1
       // 用户手动操作，重置连续错误计数
       this.consecutiveErrorCount = 0
@@ -423,7 +423,7 @@ export const usePlayerStore = defineStore('player', {
       const existingIndex = this.playlist.findIndex(i => i.songId === item.songId)
       if (existingIndex === -1) {
         this.syncShuffleState()
-        this.playlist.push(item)
+        this.playlist.push({ ...item, playbackSource: item.playbackSource ?? playbackSource() })
         this.syncShuffleState()
         return { index: this.playlist.length - 1, isNew: true }
       }
@@ -438,7 +438,7 @@ export const usePlayerStore = defineStore('player', {
       if (target.existing !== -1)
         this.playlist.splice(target.existing, 1)
       this.currentIndex = target.current
-      this.playlist.splice(target.index, 0, item)
+      this.playlist.splice(target.index, 0, { ...item, playbackSource: item.playbackSource ?? playbackSource() })
       return target.index
     },
 
@@ -451,17 +451,19 @@ export const usePlayerStore = defineStore('player', {
       return true
     },
 
-    async insertNextAndPlay(item: PlaylistItem) {
+    async insertNextAndPlay(item: PlaylistItem, source = playbackSource()) {
       if (!this.playbackReady())
         return
+      const entry = { ...item, playbackSource: item.playbackSource ?? source }
       if (this.currentSong?.songId === item.songId) {
+        this.playlist[this.currentIndex] = entry
         await this.playSong(this.currentIndex)
         return
       }
       if (this.beforeSongTransition())
         return
 
-      const nextIndex = this.insertNext(item)
+      const nextIndex = this.insertNext(entry)
       if (nextIndex === null)
         return
       this.consecutiveErrorCount = 0
