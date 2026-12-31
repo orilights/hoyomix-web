@@ -6,6 +6,7 @@ import { useDragAutoScroll } from '@/composables/useDragAutoScroll'
 import { usePlayerSheetDrag } from '@/composables/usePlayerSheetDrag'
 import { t } from '@/i18n'
 import { useAuthStore } from '@/store/auth'
+import { usePlayHistoryStore } from '@/store/play-history'
 import { usePlayerStore } from '@/store/player'
 import { getCoverUrl } from '@/utils/resources'
 import { getShuffleQueueIds } from '@/utils/shuffle'
@@ -13,6 +14,11 @@ import { formatDuration } from '@/utils/time'
 
 const player = usePlayerStore()
 const auth = useAuthStore()
+const history = usePlayHistoryStore()
+const tabs = ['queue', 'history'] as const
+const activeTab = ref<typeof tabs[number]>('queue')
+const showingHistory = computed(() => activeTab.value === 'history')
+const confirmClearHistory = ref(false)
 const { playlist, currentIndex, showPlaylist, playMode, shuffleState } = storeToRefs(player)
 const isShuffle = computed(() => playMode.value === 'shuffle')
 const displayedPlaylist = computed(() => {
@@ -44,13 +50,24 @@ watch([showPlaylist, isShuffle], ([visible, shuffled]) => {
 })
 
 const playlistSongs = computed(() => displayedPlaylist.value.map(entry => entry.song))
+const songCount = computed(() => showingHistory.value ? history.entries.length : displayedPlaylist.value.length)
 
-watch(showPlaylist, async (val) => {
-  if (val && currentIndex.value >= 0) {
+watch(showPlaylist, (visible) => {
+  if (visible)
+    activeTab.value = 'queue'
+})
+
+watch([showPlaylist, activeTab], async ([visible, tab]) => {
+  if (visible && tab === 'queue' && currentIndex.value >= 0) {
     await nextTick()
-    document.querySelector(`[data-playlist-index="${currentIndex.value}"]`)?.scrollIntoView({ block: 'center' })
+    queuePanel.value?.querySelector(`[data-playlist-index="${currentIndex.value}"]`)?.scrollIntoView({ block: 'center' })
   }
 })
+
+function switchTab() {
+  activeTab.value = showingHistory.value ? 'queue' : 'history'
+  queuePanel.value?.querySelector<HTMLButtonElement>(`#player-${activeTab.value}-tab`)?.focus()
+}
 
 function openPlaylistDialog(mode: 'add' | 'overwrite') {
   if (!auth.requireLogin())
@@ -75,14 +92,23 @@ function removeSong(index: number) {
 }
 
 function clearAll() {
+  if (showingHistory.value) {
+    confirmClearHistory.value = true
+    return
+  }
   player.clearPlaylist()
   showPlaylist.value = false
   toast.success(t('PlayerPlaylist.queue_cleared'))
 }
+
+function clearHistory() {
+  history.clear()
+  confirmClearHistory.value = false
+}
 </script>
 
 <template>
-  <Transition name="player-panel">
+  <Transition name="player-panel" @after-leave="activeTab = 'queue'">
     <div
       v-show="showPlaylist"
       class="player-sheet queue-sheet fixed inset-0 z-80 flex justify-end"
@@ -94,27 +120,44 @@ function clearAll() {
         @click.stop
       >
         <div
-          class="player-sheet-header flex items-center justify-between px-4 py-3 border-b border-white/10"
+          class="player-sheet-header flex items-center gap-2 px-3 md:px-4 border-b border-white/10 shrink-0"
           v-on="queueHeaderDrag"
         >
-          <div class="text-white font-bold">
-            {{ t('PlayerBar.queue') }}<span class="text-white/50 text-sm font-normal ml-2">{{ t('Random.song', { p0: displayedPlaylist.length }, Number(displayedPlaylist.length)) }}</span>
+          <div
+            role="tablist" class="flex gap-3 md:gap-4 shrink-0"
+            :aria-label="t('PlayerBar.queue')"
+            @keydown.left.prevent="switchTab" @keydown.right.prevent="switchTab"
+          >
+            <button
+              v-for="tab in tabs" :id="`player-${tab}-tab`" :key="tab"
+              type="button" role="tab"
+              :aria-selected="activeTab === tab"
+              :aria-controls="`player-${tab}-panel`"
+              :tabindex="activeTab === tab ? 0 : -1"
+              class="h-14 text-sm md:text-base font-semibold border-b-2 cursor-pointer transition-colors focus-visible:outline-blue-400"
+              :class="activeTab === tab ? 'text-white border-blue-400' : 'text-white/55 border-transparent hover:text-white'"
+              @click="activeTab = tab"
+            >
+              {{ t(tab === 'queue' ? 'PlayerBar.queue' : 'PlayerPlaylist.history') }}
+            </button>
           </div>
-          <div class="flex items-center gap-2">
+          <span class="text-white/50 text-xs truncate">{{ t('Random.song', { p0: songCount }, songCount) }}</span>
+          <div class="flex items-center ml-auto shrink-0 md:gap-1">
             <Dropdown
-              v-if="!isShuffle"
+              v-if="!showingHistory && !isShuffle"
               position="down"
               :options="[
                 { label: t('AlbumActions.add_to_playlist'), onClick: () => openPlaylistDialog('add') },
                 { label: t('PlayerPlaylist.replace_an_existing_playlist'), onClick: () => openPlaylistDialog('overwrite') },
               ]"
             >
-              <AppButton variant="dark" size="sm">
-                <LucideListPlus class="size-4" />{{ t('CommentItem.save') }}
+              <AppButton variant="dark" size="sm" :icon-only="isMobileViewport" :aria-label="t('CommentItem.save')" :title="t('CommentItem.save')">
+                <LucideListPlus class="size-4" /><span v-if="!isMobileViewport">{{ t('CommentItem.save') }}</span>
               </AppButton>
             </Dropdown>
             <AppButton
               variant="dark" size="sm"
+              :disabled="showingHistory && !songCount"
               @click="clearAll"
             >
               {{ t('AlbumPickerDialog.clear') }}
@@ -131,12 +174,13 @@ function clearAll() {
           </div>
         </div>
 
-        <p v-if="isShuffle" class="flex items-center gap-2 px-4 py-2 text-xs text-white/50 border-b border-white/10">
+        <p v-if="!showingHistory && isShuffle" class="flex items-center gap-2 px-4 py-2 text-xs text-white/50 border-b border-white/10">
           <LucideShuffle class="size-3.5 shrink-0" />
           {{ t('PlayerPlaylist.shuffled_queue_hint') }}
         </p>
 
-        <OverlayScrollbarsComponent class="flex-1" :options="{ scrollbars: { theme: 'os-theme-custom-light', autoHide: 'leave', clickScroll: true } }" defer>
+        <PlayerHistory v-if="showingHistory" id="player-history-panel" role="tabpanel" aria-labelledby="player-history-tab" />
+        <OverlayScrollbarsComponent v-else id="player-queue-panel" role="tabpanel" aria-labelledby="player-queue-tab" class="flex-1" :options="{ scrollbars: { theme: 'os-theme-custom-light', autoHide: 'leave', clickScroll: true } }" defer>
           <draggable
             :model-value="displayedPlaylist"
             item-key="key"
@@ -205,6 +249,21 @@ function clearAll() {
     :songs="playlistSongs"
     :mode="playlistMode"
   />
+  <AppDialog v-model="confirmClearHistory" :title="t('PlayerPlaylist.clear_history')">
+    <p class="p-5 text-sm">
+      {{ t('PlayerPlaylist.clear_history_warning') }}
+    </p>
+    <template #footer>
+      <div class="flex justify-end gap-2 p-4">
+        <AppButton variant="outline" @click="confirmClearHistory = false">
+          {{ t('AlbumPickerDialog.cancel') }}
+        </AppButton>
+        <AppButton variant="danger" @click="clearHistory">
+          {{ t('AlbumPickerDialog.clear') }}
+        </AppButton>
+      </div>
+    </template>
+  </AppDialog>
 </template>
 
 <style scoped>

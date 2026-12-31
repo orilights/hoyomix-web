@@ -23,8 +23,8 @@ export function formatDateTime(isoStr: string | number, locale: Locale = i18n.gl
   return localDate(isoStr, locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 }
 
-export function formatRelativeTime(isoStr: string): string {
-  const diff = Date.now() - new Date(isoStr).getTime()
+export function formatRelativeTime(time: string | number, now = Date.now()): string {
+  const diff = now - new Date(time).getTime()
   if (!Number.isFinite(diff))
     return '-'
   const minutes = Math.floor(diff / 60000)

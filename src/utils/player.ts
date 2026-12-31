@@ -26,6 +26,7 @@ function trackGain(loudness?: SongLoudness | null) {
 
 type PlayerEventType
   = | 'play'
+    | 'playing'
     | 'pause'
     | 'ended'
     | 'timeupdate'
@@ -188,6 +189,7 @@ class AudioPlayer {
 
     listen('playing', () => {
       this.emit('loading', false)
+      this.emit('playing')
     })
 
     listen('error', () => {

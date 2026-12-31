@@ -15,6 +15,7 @@ import { queryClient } from '@/utils/query-client'
 import { createShuffleState, getShuffleNextId, getShufflePrevId, normalizeShuffleState, queueShuffleNext, recordShuffleSong } from '@/utils/shuffle'
 import { checkSleepTimer, consumeSleepTimerSong, startSleepTimer as createRunningSleepTimer, createSleepTimerState, normalizeSleepTimerPreferences } from '@/utils/sleep-timer'
 import { useMediaSourceStore } from './media-source'
+import { usePlayHistoryStore } from './play-history'
 import { createPlayerPreferences, normalizePlayerPreferences, playerPreferenceKeys } from './player-preferences'
 
 export const usePlayerStore = defineStore('player', {
@@ -46,6 +47,7 @@ export const usePlayerStore = defineStore('player', {
     sleepTimer: createSleepTimerState(),
     sleepTimerNow: Date.now(),
     playbackRequestId: 0,
+    pendingHistoryRequestId: null as number | null,
   }),
 
   getters: {
@@ -178,6 +180,12 @@ export const usePlayerStore = defineStore('player', {
           return
         if (this.enableMediaSession)
           setMediaPlaybackState('playing')
+      })
+      player.on('playing', () => {
+        if (this.pendingHistoryRequestId !== this.playbackRequestId || !this.currentSong || player.paused)
+          return
+        this.pendingHistoryRequestId = null
+        usePlayHistoryStore().record(this.currentSong)
       })
       player.on('pause', () => {
         this.isPlaying = false
@@ -327,6 +335,9 @@ export const usePlayerStore = defineStore('player', {
       await player.loadSong(urls)
       if (requestId !== this.playbackRequestId || this.checkSleepTimer())
         return
+      // 同曲重载只接续尚未开播的请求。暂停、缓冲或重试后的 playing 不重复记录。
+      if (!reload || this.pendingHistoryRequestId !== null)
+        this.pendingHistoryRequestId = requestId
       try {
         await player.play()
       }
@@ -451,6 +462,25 @@ export const usePlayerStore = defineStore('player', {
       return true
     },
 
+    async playFromHistory(song: PlaylistItem) {
+      // 随机模式的展示顺序和队列索引不同。只在歌曲缺失时插入，保留已有歌曲的位置。
+      const index = this.playlist.findIndex(item => item.songId === song.songId)
+      try {
+        if (index >= 0)
+          await this.playSong(index)
+        else
+          await this.insertNextAndPlay(song, 'other')
+      }
+      catch (error) {
+        // 切歌会中止旧请求，音源错误由播放器的 error 事件处理。
+        if (error instanceof DOMException && error.name === 'AbortError')
+          return
+        const player = getAudioPlayer()
+        if (this.currentSong?.songId === song.songId && !player.retrying && !player.getPlaybackInfo().failed)
+          toast.error(t('player.playback_failed'))
+      }
+    },
+
     async insertNextAndPlay(item: PlaylistItem, source = playbackSource()) {
       if (!this.playbackReady())
         return
@@ -516,6 +546,7 @@ export const usePlayerStore = defineStore('player', {
 
     clearPlaylist() {
       listening.finish()
+      this.setFullscreen(false)
       if (this.sleepTimer.status === 'waiting')
         this.completeSleepTimer()
       this.playbackRequestId++
