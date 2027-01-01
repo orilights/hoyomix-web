@@ -28,7 +28,7 @@
 
 1. 确认当前分支为 `dev`，已与远端同步，待发布变更均已提交且工作区干净。运行 `pnpm lint` 和 `pnpm build`，通过后再升级版本。
 2. 按 [SemVer](https://semver.org/lang/zh-CN/) 选择版本号。不兼容变更升级主版本，向下兼容的新功能升级次版本，向下兼容的修复升级修订版本，后续位归零。从 `0.x` 升至 `1.0.0` 需明确确认。若目标版本或标签已存在，先核对对应提交，避免重复升级或覆盖标签。
-3. 在 `dev` 使用 [bumpp](https://github.com/antfu-collective/bumpp) 提交版本变更、创建 `vX.Y.Z` 标签并推送分支和标签。不要手动修改 `package.json` 版本号代替 bumpp。
+3. 在 `dev` 使用 [bumpp](https://github.com/made-in-common/bumpp) 提交版本变更、创建 `vX.Y.Z` 标签并推送分支和标签。不要手动修改 `package.json` 版本号代替 bumpp。
 
    ```sh
    pnpm dlx bumpp --commit --tag --push
